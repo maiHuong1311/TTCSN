@@ -56,8 +56,7 @@ jobs:
         env:
           RUN_REDIS_INTEGRATION: 'true'
         run: |
-          chmod +x mvnw
-          ./mvnw -B -ntp -Ddebug=false \
+          mvn -B -ntp -Ddebug=false \
             '-Dspring.datasource.url=jdbc:mysql://127.0.0.1:3306/fashion_store_test' \
             -Dspring.datasource.username=fashion_test \
             -Dspring.datasource.password=ci-test-only \
@@ -97,8 +96,7 @@ jobs:
       - name: Build JAR
         working-directory: backend
         run: |
-          chmod +x mvnw
-          ./mvnw -B -ntp package -DskipTests
+          mvn -B -ntp package -DskipTests
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
