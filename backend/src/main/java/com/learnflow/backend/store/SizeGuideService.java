@@ -30,9 +30,19 @@ public class SizeGuideService {
         String explanation
     ) {}
 
+    public record HeightWeightBand(BigDecimal minHeight, BigDecimal maxHeight,
+                                  BigDecimal minWeight, List<BigDecimal> maxWeights) {}
+
+    public record HeightWeightGuide(String note, List<String> sizes,
+                                    List<HeightWeightBand> bands) {}
+
     private final List<Chart> charts;
+    private final HeightWeightGuide heightWeightGuide;
 
     public SizeGuideService(ObjectMapper mapper) throws java.io.IOException {
+        try (var stream = new ClassPathResource("fashion/height-weight-sizes.json").getInputStream()) {
+            heightWeightGuide = mapper.readValue(stream, HeightWeightGuide.class);
+        }
         try (
             var stream = new ClassPathResource(
                 "fashion/size-charts.json"
@@ -42,6 +52,32 @@ public class SizeGuideService {
                 mapper.readValue(stream, new TypeReference<List<Chart>>() {})
             );
         }
+    }
+
+    public Advice estimate(String code, BigDecimal height, BigDecimal weight, Set<String> stockSizes) {
+        Chart chart = find(code).orElse(null);
+        if (code != null && chart == null) return new Advice(code, null, null,
+            "Bảng size không tồn tại. Vui lòng chọn lại bảng size.");
+        String name = chart == null ? "Ước lượng chiều cao/cân nặng" : chart.name();
+        if (height == null || weight == null) return new Advice(code, name, null,
+            "Vui lòng cung cấp đủ chiều cao (cm) và cân nặng (kg), ví dụ: 160 cm, 50 kg.");
+        var band = heightWeightGuide.bands().stream()
+            .filter(b -> height.compareTo(b.minHeight()) >= 0 && height.compareTo(b.maxHeight()) < 0)
+            .findFirst().orElse(null);
+        if (band != null && weight.compareTo(band.minWeight()) >= 0) {
+            for (int i = 0; i < band.maxWeights().size(); i++) {
+                if (weight.compareTo(band.maxWeights().get(i)) > 0) continue;
+                String size = heightWeightGuide.sizes().get(i);
+                if (stockSizes != null && stockSizes.stream().noneMatch(size::equalsIgnoreCase))
+                    return new Advice(code, name, null, "Size ước lượng là " + size +
+                        ", nhưng size này hiện không còn hàng ở sản phẩm đã chọn. Hãy chọn sản phẩm khác hoặc bổ sung số đo để kiểm tra.");
+                return new Advice(code, name, size, "Với chiều cao " + height.toPlainString() +
+                    " cm và cân nặng " + weight.toPlainString() + " kg, size ước lượng là " + size +
+                    ". " + heightWeightGuide.note() + " Bổ sung số đo ngực, eo, vòng ba hoặc vai theo bảng sản phẩm để kiểm tra độ vừa vặn.");
+            }
+        }
+        return new Advice(code, name, null,
+            "Chiều cao/cân nặng nằm ngoài phạm vi bảng ước lượng. Vui lòng chọn bảng size và nhập số đo chi tiết hoặc liên hệ cửa hàng.");
     }
 
     public List<Chart> charts() {

@@ -4,8 +4,10 @@ umask 077
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 tag="${1:-}"
-if [[ ! "$tag" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$ ]]; then
-  echo 'Usage: bash deploy.sh <commit-sha-or-image-tag>' >&2
+frontend_option="${2:-}"
+if [[ ! "$tag" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$ ||
+      ( -n "$frontend_option" && "$frontend_option" != --with-frontend ) ]]; then
+  echo 'Usage: bash deploy.sh <commit-sha-or-image-tag> [--with-frontend]' >&2
   exit 2
 fi
 export AWS_REGION="${AWS_REGION:-ap-southeast-1}"
@@ -96,8 +98,26 @@ if [[ -n "$container_id" ]]; then
 fi
 if [[ -n "$previous" ]]; then printf '%s\n' "$previous" > .deploy/previous-image; fi
 
+publish_frontend() {
+  local web_root=/var/www/forme release backend_container
+  exec 8>"$web_root/.frontend-deploy.lock" || return 1
+  flock -n 8 || return 1
+  backend_container="$(compose ps -q backend)" || return 1
+  release="$(mktemp -d "$web_root/releases/$tag.XXXXXX")" || return 1
+  docker_run cp "$backend_container:/app/release/frontend/." - |
+    tar --no-same-owner --no-same-permissions -xf - -C "$release" || return 1
+  [[ -s "$release/index.html" && -d "$release/assets" ]] || return 1
+  chmod -R a+rX "$release" || return 1
+
+  # Switch the Nginx document root atomically once the backend is healthy.
+  ln -s "$release" "$release.current" || return 1
+  mv -Tf "$release.current" "$web_root/current" || return 1
+  echo "Storefront published from $release"
+}
+
 echo "Deploying $FORME_IMAGE on port 8081..."
-if compose up -d --no-build --pull never --force-recreate --wait --wait-timeout 240 backend; then
+if compose up -d --no-build --pull never --force-recreate --wait --wait-timeout 240 backend &&
+   { [[ "$frontend_option" != --with-frontend ]] || publish_frontend; }; then
   printf '%s\n' "$FORME_IMAGE" > .deploy/current-image
   echo 'Deployment healthy. Swagger: http://56.10.115.197:8081/swagger-ui.html'
 else

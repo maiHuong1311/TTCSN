@@ -70,19 +70,28 @@ public class FashionAIService {
   }
 
   public ChatResponse chat(Long user, ChatRequest r) {
+    String normalized = AdvisorText.normalize(r.message());
     Long orderId = r.orderId();
     if (orderId == null) {
       var matcher = java.util.regex.Pattern.compile(
-        "(?:đơn(?: hàng)?|order|mã đơn)\\s*[#:]?\\s*(\\d+)",
+        "(?:don(?: hang)?|order|ma don)\\s*[#:]?\\s*(\\d+)",
         java.util.regex.Pattern.CASE_INSENSITIVE |
           java.util.regex.Pattern.UNICODE_CASE
-      ).matcher(r.message());
+      ).matcher(normalized);
       if (matcher.find()) try {
         orderId = Long.valueOf(matcher.group(1));
       } catch (NumberFormatException ignored) {}
     }
     if (orderId != null) {
-      var order = orders.get(user, orderId, false);
+      com.learnflow.backend.order.dto.OrderResponse order;
+      try {
+        order = orders.get(user, orderId, false);
+      } catch (com.learnflow.backend.common.web.ApiException ex) {
+        if (ex.status().value() != 404) throw ex;
+        return new ChatResponse("Tra cứu đơn hàng",
+          "Không tìm thấy đơn hàng trong tài khoản của bạn. Vui lòng kiểm tra lại mã đơn.",
+          null, List.of());
+      }
       return new ChatResponse(
         "Tra cứu đơn hàng",
         "Đơn hàng #" +
@@ -90,13 +99,17 @@ public class FashionAIService {
           ": " +
           statusLabel(order.orderStatus()) +
           ". Thanh toán: " +
-          statusLabel(order.payment().paymentStatus()) +
+          (order.payment() == null ? "chưa có thông tin" : statusLabel(order.payment().paymentStatus())) +
           ". " +
           store.contactText(),
         null,
         List.of()
       );
     }
+    if (AdvisorText.orderQuestion(normalized)) return new ChatResponse(
+      "Tra cứu đơn hàng", "Vui lòng nhập mã đơn hàng, ví dụ: Đơn hàng #123. Bạn chỉ có thể tra cứu đơn thuộc tài khoản của mình.",
+      null, List.of()
+    );
     var faq = store.answer(r.message());
     if (faq.isPresent()) return new ChatResponse(
       "Chính sách cửa hàng",
@@ -105,11 +118,18 @@ public class FashionAIService {
       List.of()
     );
     String text = r.message().toLowerCase(Locale.ROOT);
+    var messageHeight = AdvisorText.height(normalized);
+    var messageWeight = AdvisorText.weight(normalized);
+    var height = messageHeight == null ? r.heightCm() : messageHeight;
+    var weight = messageWeight == null ? r.weightKg() : messageWeight;
+    boolean detailedMeasurements = r.bustCm() != null || r.waistCm() != null ||
+      r.hipCm() != null || r.shoulderCm() != null;
     boolean sizeRequest =
       java.util.regex.Pattern.compile("(?iu)(?<![\\p{L}])size(?![\\p{L}])")
         .matcher(text)
         .find() ||
-      text.contains("kích cỡ") ||
+      normalized.contains("kich co") || normalized.contains("chon co") ||
+      (!AdvisorText.styling(normalized) && (messageHeight != null || messageWeight != null)) ||
       (r.sizeChartCode() != null && r.productId() == null) ||
       r.bustCm() != null ||
       r.waistCm() != null ||
@@ -120,9 +140,9 @@ public class FashionAIService {
         r.productId() == null ? null : catalog.get(r.productId());
       String code =
         product == null ? r.sizeChartCode() : product.sizeChartCode();
-      if (code == null) return new ChatResponse(
+      if (code == null && detailedMeasurements) return new ChatResponse(
         "Bảng size cửa hàng",
-        "Vui lòng chọn bảng size hoặc sản phẩm đã gắn bảng size. Cửa hàng chưa có bảng riêng cho sản phẩm này; không thể suy ra size chỉ từ chiều cao/cân nặng.",
+        "Vui lòng chọn bảng size hoặc sản phẩm đã gắn bảng size. Bạn cũng có thể nhập chiều cao/cân nặng để nhận ước lượng tham khảo.",
         null,
         List.of()
       );
@@ -142,7 +162,12 @@ public class FashionAIService {
                 com.learnflow.backend.catalog.dto.ProductResponse.VariantResponse::size
               )
               .collect(java.util.stream.Collectors.toSet());
-      var advice = sizes.advise(code, measures, stock);
+      if (!detailedMeasurements && (height != null || weight != null) && product != null &&
+          Set.of("male", "nam", "men", "unisex").contains(Objects.toString(product.gender(), "").toLowerCase(Locale.ROOT)))
+        return new ChatResponse("Tư vấn size", "Bảng ước lượng hiện dành cho thời trang nữ. Hãy chọn bảng size của sản phẩm và bổ sung số đo chi tiết để đối chiếu.", null, List.of(product));
+      var advice = !detailedMeasurements && (code == null || height != null || weight != null)
+        ? sizes.estimate(code, height, weight, stock)
+        : sizes.advise(code, measures, stock);
       return new ChatResponse(
         "Bảng size cửa hàng",
         advice.explanation(),
@@ -151,12 +176,12 @@ public class FashionAIService {
         advice
       );
     }
-    if (!r.allowExternalAi() || !provider.configured()) return new ChatResponse(
-      "Gợi ý theo dữ liệu cửa hàng",
-      "Bạn có thể tham khảo các sản phẩm dưới đây. Bật tùy chọn dùng Gemini để phân tích câu hỏi theo ngữ cảnh; bảng size và chính sách vẫn dùng được khi chưa có API key.",
-      null,
-      catalog.contextSuggestions(r.message())
-    );
+    if (!r.allowExternalAi() || !provider.configured()) {
+      var suggestions = catalog.contextSuggestions(r.message());
+      return new ChatResponse("Gợi ý theo dữ liệu cửa hàng",
+        AdvisorText.styleAdvice(r.message()) + " " + quickAnswer("", suggestions).strip(),
+        null, suggestions);
+    }
     var maximum = catalog.maximumPrice(r.message());
     var candidates = catalog
       .availableCatalog()
@@ -242,14 +267,14 @@ public class FashionAIService {
     } catch (AIProviderException ex) {
       return new ChatResponse(
         "Gợi ý local",
-        quickAnswer(ex.getMessage(), quickSuggestions),
+        AdvisorText.styleAdvice(r.message()) + " " + quickAnswer(ex.getMessage(), quickSuggestions),
         null,
         quickSuggestions
       );
     } catch (Exception ex) {
       return new ChatResponse(
         "Gợi ý local",
-        quickAnswer("Đây là gợi ý nhanh theo danh mục cửa hàng.", quickSuggestions),
+        AdvisorText.styleAdvice(r.message()) + " " + quickAnswer("Đây là gợi ý nhanh theo danh mục cửa hàng.", quickSuggestions),
         null,
         quickSuggestions
       );

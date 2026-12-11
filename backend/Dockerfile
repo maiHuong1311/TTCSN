@@ -9,7 +9,9 @@ RUN apt-get update \
     && mkdir -p /app/uploads \
     && chown spring:spring /app/uploads
 
-COPY --chown=spring:spring target/fashion-store-backend-0.0.1-SNAPSHOT.jar /app/app.jar
+# The release build can include the storefront alongside the JAR.
+COPY --chown=spring:spring target/ /app/release/
+RUN ln -s /app/release/fashion-store-backend-0.0.1-SNAPSHOT.jar /app/app.jar
 USER 10001:10001
 EXPOSE 8081
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

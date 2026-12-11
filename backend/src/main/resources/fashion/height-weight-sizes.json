@@ -1,0 +1,10 @@
+{
+  "note": "Đây là bảng quy tắc tham khảo cho thời trang nữ của bản demo, chưa được hiệu chỉnh bằng dữ liệu thử đồ; không bảo đảm vừa vặn cho mọi thương hiệu, giới tính và phom dáng.",
+  "sizes": ["S", "M", "L", "XL", "XXL"],
+  "bands": [
+    {"minHeight": 145, "maxHeight": 155, "minWeight": 38, "maxWeights": [44, 49, 54, 60, 67]},
+    {"minHeight": 155, "maxHeight": 165, "minWeight": 40, "maxWeights": [47, 53, 59, 65, 73]},
+    {"minHeight": 165, "maxHeight": 175, "minWeight": 43, "maxWeights": [50, 56, 63, 70, 78]},
+    {"minHeight": 175, "maxHeight": 186, "minWeight": 47, "maxWeights": [54, 61, 68, 75, 85]}
+  ]
+}

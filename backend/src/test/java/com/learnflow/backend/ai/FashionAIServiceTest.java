@@ -37,6 +37,33 @@ class FashionAIServiceTest {
   }
 
   @Test
+  void estimatesSizeFromChatTextWithoutCallingGemini() throws Exception {
+    var realGuide = new com.learnflow.backend.store.SizeGuideService(
+      new com.fasterxml.jackson.databind.ObjectMapper());
+    var advisor = new FashionAIService(provider, catalog, orders, store, realGuide);
+    var result = advisor.chat(1L, GeminiFashionAIClientTest.request(
+      "Cao 1m60, nặng 50 kg thì mặc size nào?", true));
+
+    assertEquals("M", result.suggestedSize());
+    assertTrue(result.answer().contains("160 cm"));
+    verifyNoInteractions(provider, orders);
+  }
+
+  @Test
+  void asksForOrderCodeAndOnlyLooksUpOrdersAsTheBuyer() {
+    var prompt = new ChatRequest("Đơn hàng của tôi đang ở đâu?", null, null, null);
+    assertTrue(service.chat(8L, prompt).answer().contains("nhập mã"));
+
+    when(orders.get(8L, 123L, false)).thenThrow(
+      new com.learnflow.backend.common.web.ApiException(
+        org.springframework.http.HttpStatus.NOT_FOUND, "Order not found"));
+    var lookup = new ChatRequest("Đơn hàng #123", null, null, null);
+    assertTrue(service.chat(8L, lookup).answer().contains("Không tìm thấy"));
+    verify(orders).get(8L, 123L, false);
+    verifyNoInteractions(provider, catalog);
+  }
+
+  @Test
   void slowGeminiReturnsRankedProductsWithinFourSeconds() {
     var request = GeminiFashionAIClientTest.request("Gợi ý trang phục đi tiệc", true);
     var product = GeminiFashionAIClientTest.product(1, 2, "Active");
