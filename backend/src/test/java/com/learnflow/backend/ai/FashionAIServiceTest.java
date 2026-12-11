@@ -58,7 +58,9 @@ class FashionAIServiceTest {
       new com.learnflow.backend.common.web.ApiException(
         org.springframework.http.HttpStatus.NOT_FOUND, "Order not found"));
     var lookup = new ChatRequest("Đơn hàng #123", null, null, null);
-    assertTrue(service.chat(8L, lookup).answer().contains("Không tìm thấy"));
+    var missing = assertThrows(com.learnflow.backend.common.web.ApiException.class,
+      () -> service.chat(8L, lookup));
+    assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, missing.status());
     verify(orders).get(8L, 123L, false);
     verifyNoInteractions(provider, catalog);
   }

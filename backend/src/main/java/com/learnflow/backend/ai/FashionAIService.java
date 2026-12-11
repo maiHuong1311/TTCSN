@@ -83,15 +83,7 @@ public class FashionAIService {
       } catch (NumberFormatException ignored) {}
     }
     if (orderId != null) {
-      com.learnflow.backend.order.dto.OrderResponse order;
-      try {
-        order = orders.get(user, orderId, false);
-      } catch (com.learnflow.backend.common.web.ApiException ex) {
-        if (ex.status().value() != 404) throw ex;
-        return new ChatResponse("Tra cứu đơn hàng",
-          "Không tìm thấy đơn hàng trong tài khoản của bạn. Vui lòng kiểm tra lại mã đơn.",
-          null, List.of());
-      }
+      var order = orders.get(user, orderId, false);
       return new ChatResponse(
         "Tra cứu đơn hàng",
         "Đơn hàng #" +
