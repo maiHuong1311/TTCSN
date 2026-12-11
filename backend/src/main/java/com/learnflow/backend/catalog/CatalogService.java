@@ -3,6 +3,7 @@ package com.learnflow.backend.catalog;
 import com.learnflow.backend.catalog.domain.*;
 import com.learnflow.backend.catalog.dto.*;
 import com.learnflow.backend.common.web.*;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.*;
 import org.springframework.data.domain.*;
@@ -96,15 +97,33 @@ public class CatalogService {
         categories.flush();
     }
 
+    @Transactional(readOnly = true)
+    public List<String> brands() {
+        return products.findActiveBrands();
+    }
+
+    public PageResponse<ProductResponse> list(
+        String q, Long categoryId, String gender, int page, int size, boolean admin
+    ) {
+        return list(q, categoryId, gender, null, null, null, page, size, admin);
+    }
+
     public PageResponse<ProductResponse> list(
         String q,
         Long categoryId,
         String gender,
+        String brand,
+        BigDecimal minPrice,
+        BigDecimal maxPrice,
         int page,
         int size,
         boolean admin
     ) {
         if (page < 0 || size < 1 || size > 100) throw bad("Invalid pagination");
+        if ((minPrice != null && minPrice.signum() < 0)
+            || (maxPrice != null && maxPrice.signum() < 0)
+            || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)
+        ) throw bad("Invalid catalog price range");
         var spec =
             (org.springframework.data.jpa.domain.Specification<Product>) (
                 root,
@@ -126,6 +145,12 @@ public class CatalogService {
                 if (gender != null && !gender.isBlank()) rules.add(
                     cb.equal(root.get("gender"), gender)
                 );
+                if (brand != null && !brand.isBlank()) rules.add(
+                    cb.equal(cb.lower(cb.trim(root.<String>get("brand"))), brand.strip().toLowerCase(Locale.ROOT))
+                );
+                var price = cb.coalesce(root.<BigDecimal>get("salePrice"), root.<BigDecimal>get("price"));
+                if (minPrice != null) rules.add(cb.greaterThanOrEqualTo(price, minPrice));
+                if (maxPrice != null) rules.add(cb.lessThanOrEqualTo(price, maxPrice));
                 return cb.and(
                     rules.toArray(jakarta.persistence.criteria.Predicate[]::new)
                 );

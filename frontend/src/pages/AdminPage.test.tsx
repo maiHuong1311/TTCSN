@@ -13,7 +13,7 @@ vi.mock('../components/ui/Dialog', () => ({
 
 vi.mock('../hooks/useAdmin', async (original) => ({
   ...(await original<typeof import('../hooks/useAdmin')>()),
-  useReport: () => ({ data: { revenue: 0, orders: 0, pendingOrders: 0, bestSellers: [] } }),
+  useReport: () => ({ data: { revenue: 0, orders: 0, deliveredOrders: 0, pendingOrders: 0, bestSellers: [] } }),
   useBehavior: () => ({ data: [] }),
   useAdminProducts: () => ({ data: { content: [], totalPages: 0 } }),
 }));

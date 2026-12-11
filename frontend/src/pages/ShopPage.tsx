@@ -1,28 +1,45 @@
-import { useEffect } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { trackSearch } from '../api/catalog';
 import { useUIStore } from '../stores/uiStore';
 import { useSearchParams } from 'react-router-dom';
-import { useProducts, useCategories } from '../hooks/useCatalog';
+import { useProducts, useCategories, useBrands } from '../hooks/useCatalog';
 import { ProductCard } from '../components/catalog/ProductCard';
 import { ErrorMessage, Loading, Empty } from '../components/ui/Feedback';
 import { Icon } from '../components/ui/Icon';
+import { Button } from '../components/ui/Button';
 export function ShopPage() {
   const [params, setParams] = useSearchParams();
   const filters = {
     q: params.get('q') || '',
     categoryId: params.get('categoryId') || '',
     gender: params.get('gender') || '',
+    brand: params.get('brand') || '',
+    minPrice: params.get('minPrice') || '',
+    maxPrice: params.get('maxPrice') || '',
     page: Math.max(0, Number(params.get('page')) || 0),
     size: 12,
   };
   const tracking = useUIStore((s) => s.tracking);
   useEffect(() => {
     if (!tracking || filters.q.trim().length < 2 || filters.q.length > 100) return;
-    const timer = setTimeout(() => { void trackSearch(filters.q).catch(() => {}); }, 800);
+    const timer = setTimeout(() => {
+      void trackSearch(filters.q).catch(() => {});
+    }, 800);
     return () => clearTimeout(timer);
   }, [filters.q, tracking]);
   const products = useProducts(filters);
   const categories = useCategories();
+  const brands = useBrands();
+  function applyPriceAndBrand(values: PriceAndBrand) {
+    setParams((p) => {
+      for (const [key, value] of Object.entries(values)) {
+        if (value) p.set(key, value);
+        else p.delete(key);
+      }
+      p.delete('page');
+      return p;
+    });
+  }
   function change(k: string, v: string) {
     setParams((p) => {
       if (v) p.set(k, v);
@@ -80,7 +97,13 @@ export function ShopPage() {
           <option value="Unisex">Nam và nữ</option>
         </select>
       </div>
-      <ErrorMessage error={categories.error} />
+      <PriceAndBrandFilters
+        key={JSON.stringify([filters.brand, filters.minPrice, filters.maxPrice])}
+        current={filters}
+        brands={brands.data ?? []}
+        apply={applyPriceAndBrand}
+      />
+      <ErrorMessage error={categories.error || brands.error} />
       {products.isPending ? (
         <Loading />
       ) : products.isError ? (
@@ -119,5 +142,70 @@ export function ShopPage() {
         </Empty>
       )}
     </section>
+  );
+}
+
+type PriceAndBrand = { brand: string; minPrice: string; maxPrice: string };
+
+function PriceAndBrandFilters({
+  current,
+  brands,
+  apply,
+}: {
+  current: PriceAndBrand;
+  brands: string[];
+  apply: (values: PriceAndBrand) => void;
+}) {
+  const [error, setError] = useState('');
+  const options =
+    current.brand && !brands.includes(current.brand) ? [current.brand, ...brands] : brands;
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const brand = String(data.get('brand') ?? '');
+    const minPrice = String(data.get('minPrice') ?? '');
+    const maxPrice = String(data.get('maxPrice') ?? '');
+    if (minPrice && maxPrice && Number(minPrice) > Number(maxPrice)) {
+      setError('Giá cao nhất phải bằng hoặc lớn hơn giá thấp nhất.');
+      return;
+    }
+    setError('');
+    apply({ brand, minPrice, maxPrice });
+  }
+  return (
+    <form className="catalog-price-filters" onSubmit={submit} onChange={() => setError('')}>
+      <label>
+        Thương hiệu
+        <select name="brand" defaultValue={current.brand}>
+          <option value="">Tất cả thương hiệu</option>
+          {options.map((brand) => (
+            <option key={brand} value={brand}>
+              {brand}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Giá từ (VNĐ)
+        <input name="minPrice" type="number" min={0} step={1} defaultValue={current.minPrice} />
+      </label>
+      <label>
+        Giá đến (VNĐ)
+        <input name="maxPrice" type="number" min={0} step={1} defaultValue={current.maxPrice} />
+      </label>
+      <Button type="submit" className="outline">
+        Áp dụng bộ lọc
+      </Button>
+      {(current.brand || current.minPrice || current.maxPrice) && (
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => apply({ brand: '', minPrice: '', maxPrice: '' })}
+        >
+          Bỏ lọc giá và thương hiệu
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </form>
   );
 }

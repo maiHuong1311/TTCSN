@@ -748,6 +748,20 @@ footer strong {
   font-size: 11px;
   padding: 10px 0;
 }
+.catalog-price-filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.catalog-price-filters label {
+  flex: 0 1 170px;
+  min-width: 120px;
+}
+.catalog-price-filters [role="alert"] {
+  flex-basis: 100%;
+}
 .pagination {
   display: flex;
   align-items: center;

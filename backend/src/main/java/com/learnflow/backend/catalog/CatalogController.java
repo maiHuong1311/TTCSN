@@ -2,6 +2,7 @@ package com.learnflow.backend.catalog;
 
 import com.learnflow.backend.catalog.dto.*;
 import com.learnflow.backend.common.web.PageResponse;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -21,15 +22,23 @@ public class CatalogController {
         return service.categories();
     }
 
+    @GetMapping("/products/brands")
+    public List<String> brands() {
+        return service.brands();
+    }
+
     @GetMapping("/products")
     public PageResponse<ProductResponse> list(
         @RequestParam(defaultValue = "") String q,
         @RequestParam(required = false) Long categoryId,
         @RequestParam(required = false) String gender,
+        @RequestParam(required = false) String brand,
+        @RequestParam(required = false) BigDecimal minPrice,
+        @RequestParam(required = false) BigDecimal maxPrice,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
-        return service.list(q, categoryId, gender, page, size, false);
+        return service.list(q, categoryId, gender, brand, minPrice, maxPrice, page, size, false);
     }
 
     @GetMapping("/products/{id}")

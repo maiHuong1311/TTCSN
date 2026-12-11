@@ -97,9 +97,9 @@ function Overview() {
           <small>Số liệu local bao gồm cả đơn thanh toán giả lập.</small>
         </div>
         <div className="panel">
-          <small>TỔNG SỐ ĐƠN HÀNG</small>
-          <strong>{report.data.orders}</strong>
-          <p>Bao gồm tất cả trạng thái</p>
+          <small>ĐƠN ĐÃ BÁN</small>
+          <strong>{report.data.deliveredOrders}</strong>
+          <p>Đã giao trên tổng số {report.data.orders} đơn</p>
         </div>
         <div className="panel">
           <small>ĐƠN CHỜ XÁC NHẬN</small>

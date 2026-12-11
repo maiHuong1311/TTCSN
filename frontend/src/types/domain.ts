@@ -127,6 +127,9 @@ export interface ProductFilters {
   q?: string;
   categoryId?: string;
   gender?: string;
+  brand?: string;
+  minPrice?: string;
+  maxPrice?: string;
   page?: number;
   size?: number;
 }
@@ -228,6 +231,7 @@ export interface Report {
   orders: number;
   revenue: number;
   pendingOrders: number;
+  deliveredOrders: number;
   bestSellers: {
     productId: number;
     productName: string;

@@ -16,6 +16,13 @@ public interface ProductRepository
     @org.springframework.data.jpa.repository.Query("select p from Product p where p.id=:id")
     java.util.Optional<Product> lockById(@org.springframework.data.repository.query.Param("id") Long id);
 
+    @org.springframework.data.jpa.repository.Query("""
+        select distinct trim(p.brand) from Product p
+        where p.status = 'Active' and trim(p.brand) <> ''
+        order by trim(p.brand)
+        """)
+    java.util.List<String> findActiveBrands();
+
     org.springframework.data.domain.Page<Product> findByStatusAndProductNameContainingIgnoreCase(
         String status,
         String q,

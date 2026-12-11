@@ -6,6 +6,7 @@ export const catalogKeys = {
   all: ['catalog'] as const,
   list: (p: ProductFilters) => [...catalogKeys.all, 'list', p],
   detail: (id: number) => [...catalogKeys.all, 'detail', id],
+  brands: () => [...catalogKeys.all, 'brands'] as const,
   categories: () => [...catalogKeys.all, 'categories'],
   recommendations: (id?: number, match = false) => [
     ...catalogKeys.all,
@@ -20,6 +21,8 @@ export const useProducts = (p: ProductFilters) =>
   useQuery({ queryKey: catalogKeys.list(p), queryFn: () => api.fetchProducts(p) });
 export const useProduct = (id: number) =>
   useQuery({ queryKey: catalogKeys.detail(id), queryFn: () => api.fetchProduct(id) });
+export const useBrands = () =>
+  useQuery({ queryKey: catalogKeys.brands(), queryFn: api.fetchBrands });
 export const useCategories = () =>
   useQuery({ queryKey: catalogKeys.categories(), queryFn: api.fetchCategories });
 export const useRecommendations = (id?: number, match = false) => {

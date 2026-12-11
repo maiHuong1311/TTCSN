@@ -16,6 +16,7 @@ export function fetchProducts(filters: ProductFilters) {
   return request<PageResponse<Product>>('/products?' + q);
 }
 export const fetchProduct = (id: number) => request<Product>(`/products/${id}`);
+export const fetchBrands = () => request<string[]>('/products/brands');
 export const fetchCategories = () => request<Category[]>('/categories');
 export const fetchRecommendations = (productId?: number, match = false, personalized = false) =>
   request<Product[]>(

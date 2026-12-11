@@ -5,6 +5,7 @@ import java.util.List;
 
 public record ReportResponse(
     long orders,
+    long deliveredOrders,
     BigDecimal revenue,
     long pendingOrders,
     List<SellerResponse> bestSellers

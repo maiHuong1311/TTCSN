@@ -293,6 +293,48 @@ class StoreIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void filtersActiveProductsByBrandAndEffectivePriceBeforePagination() throws Exception {
+        String prefix = "FilterQA" + UUID.randomUUID().toString().substring(0, 8);
+        var regular = filterProduct(prefix, "Regular", prefix, 120, null, "Active");
+        var discounted = filterProduct(prefix, "Discounted", prefix, 200, 100, "Active");
+        filterProduct(prefix, "Above range", prefix, 121, null, "Active");
+        filterProduct(prefix, "Different brand", prefix + "Other", 110, null, "Active");
+        filterProduct(prefix, "Inactive", prefix + "Hidden", 110, null, "Inactive");
+
+        var seen = new HashSet<Long>();
+        for (int page = 0; page < 2; page++) {
+            var result = mvc.perform(get("/api/products")
+                .param("q", prefix).param("categoryId", "1").param("gender", "Female")
+                .param("brand", prefix.toLowerCase(Locale.ROOT)).param("minPrice", "100").param("maxPrice", "120")
+                .param("size", "1").param("page", Integer.toString(page)).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content.length()").value(1)).andReturn();
+            seen.add(json(result.getResponse().getContentAsString()).get("content").get(0).get("productId").asLong());
+        }
+        assertEquals(Set.of(regular.get("productId").asLong(), discounted.get("productId").asLong()), seen);
+        mvc.perform(get("/api/products/brands").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", org.hamcrest.Matchers.hasItem(prefix)))
+            .andExpect(jsonPath("$", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(prefix + "Hidden"))));
+        mvc.perform(get("/api/products?minPrice=120&maxPrice=100").header("Authorization", "Bearer " + token))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/products?maxPrice=-1").header("Authorization", "Bearer " + token))
+            .andExpect(status().isBadRequest());
+    }
+
+    private JsonNode filterProduct(String prefix, String name, String brand, int price, Integer salePrice, String status)
+        throws Exception {
+        var request = new HashMap<String, Object>(Map.of(
+            "categoryId", 1, "productName", prefix + " " + name, "brand", brand,
+            "price", price, "gender", "Female", "status", status,
+            "variants", List.of(Map.of("size", "M", "color", "Navy", "stockQuantity", 2,
+                "sku", prefix + "-" + name.replace(' ', '-')))
+        ));
+        if (salePrice != null) request.put("salePrice", salePrice);
+        return postJson("/api/admin/products", request, admin, 200);
+    }
+
+    @Test
     void authorizationValidationAndOwnership() throws Exception {
         mvc.perform(get("/api/products")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/reports").header("Authorization", "Bearer " + token))
@@ -379,6 +421,9 @@ class StoreIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void deliveredPurchaseAllowsSingleReviewAndCodSettles() throws Exception {
+        var report = mvc.perform(get("/api/admin/reports").header("Authorization", "Bearer " + admin))
+            .andExpect(status().isOk()).andReturn();
+        long deliveredBefore = json(report.getResponse().getContentAsString()).get("deliveredOrders").asLong();
         postJson("/api/products/1/reviews", Map.of("rating", 5, "comment", "Great"), token, 403);
         JsonNode o = order("COD", "");
         long id = o.get("orderId").asLong();
@@ -392,6 +437,8 @@ class StoreIntegrationTest extends AbstractIntegrationTest {
         transition(id, "Shipping", 200);
         postJson("/api/products/1/reviews", Map.of("rating", 5, "comment", "Shipping order"), token, 403);
         transition(id, "Delivered", 200);
+        mvc.perform(get("/api/admin/reports").header("Authorization", "Bearer " + admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.deliveredOrders").value(deliveredBefore + 1));
         mvc.perform(get("/api/products/1/reviews/eligibility").header("Authorization", "Bearer " + token))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.canReview").value(true));

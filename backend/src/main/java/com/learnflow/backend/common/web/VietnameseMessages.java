@@ -19,6 +19,7 @@ public final class VietnameseMessages {
         Map.entry("A valid Bearer token is required", "Vui lòng đăng nhập để tiếp tục."),
         Map.entry("Admin access is required", "Bạn cần quyền quản trị viên để thực hiện thao tác này."),
         Map.entry("Category cycle", "Danh mục cha không được tạo thành vòng lặp."),
+        Map.entry("Invalid catalog price range", "Giá thấp nhất và cao nhất phải từ 0 đồng. Giá cao nhất phải bằng hoặc lớn hơn giá thấp nhất."),
         Map.entry("Invalid pagination", "Thông tin phân trang không hợp lệ."),
         Map.entry("Category does not exist", "Danh mục không tồn tại."),
         Map.entry("Sale price exceeds price", "Giá khuyến mãi không được lớn hơn giá gốc."),

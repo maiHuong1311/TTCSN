@@ -211,10 +211,12 @@ public class OrderService {
 
     public ReportResponse report() {
         var all = orders.findAll();
+        long deliveredOrders = 0;
         BigDecimal revenue = BigDecimal.ZERO;
         Map<Long, ReportResponse.SellerResponse> sellers = new HashMap<>();
         for (var o : all)
             if ("Delivered".equals(o.orderStatus)) {
+                deliveredOrders++;
                 revenue = revenue.add(o.totalAmount);
                 for (var i : items.findByOrderId(o.id)) {
                     var p = catalog.product(catalog.variant(i.variantId).productId);
@@ -235,6 +237,7 @@ public class OrderService {
             }
         return new ReportResponse(
             all.size(),
+            deliveredOrders,
             revenue,
             all
                 .stream()
