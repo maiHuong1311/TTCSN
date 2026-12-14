@@ -61,18 +61,9 @@ export function AuthPage() {
     <div className="auth-layout">
       <div className="auth-art">
         <img src="/assets/photos/product-1.jpg" alt="Tủ đồ tinh tế cho mỗi ngày" />
-        <div>
-          <span className="eyebrow">PHONG CÁCH FORME</span>
-          <h2>
-            Trang phục đẹp.
-            <br />
-            Câu chuyện riêng.
-          </h2>
-        </div>
       </div>
       <section className="auth-form">
-        <div className="eyebrow">CHÀO MỪNG ĐẾN VỚI FORME</div>
-        <h1>{signup ? 'Khởi đầu phong cách của bạn.' : 'Rất vui được gặp lại bạn.'}</h1>
+        <h1>{signup ? 'Tạo tài khoản' : 'Đăng nhập'}</h1>
         <p className="subtle">
           {signup
             ? 'Tạo tài khoản để tìm những thiết kế bạn yêu thích.'
@@ -198,9 +189,6 @@ export function AuthPage() {
             {signup ? 'Đăng nhập' : 'Đăng ký tài khoản'}
           </button>
         </p>
-        <Link className="subtle" to="/">
-          ← Về trang khám phá
-        </Link>
       </section>
     </div>
   );

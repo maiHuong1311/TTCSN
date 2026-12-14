@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Link, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, Link, Navigate, Outlet, useNavigate, useLocation, useMatch } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
@@ -21,6 +21,7 @@ export function Layout() {
   const { notice, notify } = useUIStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const loginRoute = useMatch('/login');
   const qc = useQueryClient();
   useEffect(() => {
     if (!location.hash) return;
@@ -46,6 +47,15 @@ export function Layout() {
   }, [notice, notify]);
   if (auth.token && auth.user?.role === 'Admin' && (!auth.expiresAt || Date.parse(auth.expiresAt) > Date.now()))
     return <Navigate to="/admin" replace />;
+  if (loginRoute) return (
+    <div className="auth-shell">
+      <header className="auth-shell-header">
+        <Link className="wordmark" to="/" aria-label="FORME - Trang chủ">FORME</Link>
+        <Link className="auth-home-link" to="/">← Về trang khám phá</Link>
+      </header>
+      <main className="auth-shell-main"><Outlet /></main>
+    </div>
+  );
   return (
     <>
       <div className="announcement">
