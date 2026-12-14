@@ -6,6 +6,7 @@ import { useProducts } from "../hooks/useCatalog";
 import { useSizeCharts } from "../hooks/useStore";
 import { createChat } from "../api/ai";
 import type { ChatRequest, ChatResponse } from "../types/domain";
+import { OrderItemSummary } from "../components/orders/OrderItemSummary";
 import { ProductCard } from "../components/catalog/ProductCard";
 import {
   SizeChartTable,
@@ -30,7 +31,7 @@ export function AdvisorPage() {
   const [orderLookup, setOrderLookup] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(params.has("sizeChartCode"));
   const [history, setHistory] = useState<
-    { question: string; orderId: number | null; reply: ChatResponse }[]
+    { question: string; reply: ChatResponse }[]
   >([]);
   const selectedProduct = products.data?.content.find(
     (p) => p.productId === Number(productId),
@@ -43,7 +44,7 @@ export function AdvisorPage() {
     onSuccess: (reply, request) => {
       setHistory((previous) => [
         ...previous,
-        { question: request.message, orderId: request.orderId, reply },
+        { question: request.message, reply },
       ]);
       if (request.orderId === null) {
         setMessage("");
@@ -321,15 +322,32 @@ export function AdvisorPage() {
           <ErrorMessage error={chat.error} />
         </div>
         <div aria-live="polite">
-          {history.map(({ question, orderId, reply }, index) => (
+          {history.map(({ question, reply }, index) => (
             <article className="advisor-response" key={index}>
-              <p>
-                <strong>Bạn:</strong> {question}
-              </p>
+              {reply.mode !== "Tra cứu đơn hàng" && (
+                <p>
+                  <strong>Bạn:</strong> {question}
+                </p>
+              )}
               <p className="advisor-answer">{reply.answer}</p>
+              {reply.orderLookup && reply.orderLookup.items.length > 0 && (
+                <>
+                  <h3 className="advisor-order-items-title">Sản phẩm đã mua</h3>
+                  <ul className="advisor-order-items">
+                    {reply.orderLookup.items.map((item) => (
+                      <li key={item.orderItemId}>
+                        <OrderItemSummary item={item} />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {reply.mode === "Tra cứu đơn hàng" && (
-                <Link to={orderId === null ? "/orders" : `/orders/${orderId}`}>
-                  {orderId === null ? "Xem đơn hàng của tôi" : "Xem chi tiết đơn hàng"}
+                <Link
+                  className="text-button"
+                  to={reply.orderLookup ? `/orders/${reply.orderLookup.orderId}` : "/orders"}
+                >
+                  {reply.orderLookup ? "Xem chi tiết đơn hàng" : "Xem đơn hàng của tôi"}
                 </Link>
               )}
               {reply.suggestedSize && (

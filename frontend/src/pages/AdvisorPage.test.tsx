@@ -72,12 +72,26 @@ it('sends body measurements with the Vòng ba label and requires opt-in for Gemi
   );
   expect(await screen.findByText('Gợi ý size M.')).toBeInTheDocument();
 });
-it('looks up the order using only its number and links to its details', async () => {
+it('shows the order and purchased product photo without repeating the question', async () => {
   const chat = vi.spyOn(ai, 'createChat').mockResolvedValue({
     mode: 'Tra cứu đơn hàng',
-    answer: 'Trạng thái: Đang giao hàng',
+    answer: 'Đơn hàng #123\nTrạng thái: Đang giao hàng\nVị trí đơn hàng: Trạm phân loại nội thành Hà Nội',
     suggestedSize: null,
     products: [],
+    orderLookup: {
+      orderId: 123,
+      items: [{
+        orderItemId: 1,
+        variantId: 2,
+        productId: 3,
+        productName: 'Áo sơ mi',
+        color: 'Trắng',
+        size: 'M',
+        quantity: 2,
+        unitPrice: 234500,
+        imageUrl: '/assets/photos/product-3.jpg',
+      }],
+    },
   });
   mount(<AdvisorPage />);
   const user = userEvent.setup();
@@ -90,7 +104,13 @@ it('looks up the order using only its number and links to its details', async ()
   await user.type(screen.getByRole('spinbutton', { name: 'Mã đơn hàng' }), '123');
   await user.click(screen.getByRole('button', { name: 'Tra cứu' }));
 
-  expect(await screen.findByText('Trạng thái: Đang giao hàng')).toBeInTheDocument();
+  expect(await screen.findByText(/Vị trí đơn hàng: Trạm phân loại nội thành Hà Nội/)).toBeInTheDocument();
+  expect(screen.queryByText('Bạn:')).not.toBeInTheDocument();
+  expect(screen.getByText('Áo sơ mi')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Áo sơ mi — Trắng' })).toHaveAttribute(
+    'src',
+    '/assets/photos/product-3.jpg',
+  );
   expect(chat).toHaveBeenCalledWith(
     {
       message: 'Đơn hàng #123',

@@ -265,6 +265,7 @@ export interface ChatRequest {
   allowExternalAi?: boolean;
 }
 export interface ChatResponse {
+  orderLookup?: { orderId: number; items: OrderItem[] } | null;
   sizeAdvice?: { chartCode: string; chartName: string | null; size: string | null; explanation: string } | null;
   mode: string;
   answer: string;

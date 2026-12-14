@@ -86,7 +86,10 @@ public class FashionAIService {
     }
     if (orderId != null) {
       var order = orders.get(user, orderId, false);
-      return new ChatResponse("Tra cứu đơn hàng", orderSummary(order), null, List.of());
+      return new ChatResponse(
+        "Tra cứu đơn hàng", orderSummary(order), null, List.of(), null,
+        new ChatResponse.OrderLookup(order.orderId(), order.items())
+      );
     }
     if (AdvisorText.orderQuestion(normalized)) return new ChatResponse(
       "Tra cứu đơn hàng", "Vui lòng nhập mã đơn hàng, ví dụ: Đơn hàng #123. Bạn chỉ có thể tra cứu đơn thuộc tài khoản của mình.",
@@ -280,13 +283,7 @@ public class FashionAIService {
       .append("\nThanh toán: ")
       .append(order.payment() == null ? "Chưa có thông tin" : statusLabel(order.payment().paymentStatus()));
     if ("Shipping".equals(order.orderStatus())) {
-      answer.append("\nVị trí mô phỏng: ").append(simulatedStation(order.shippingAddress()));
-    }
-    answer.append("\n\nSản phẩm:");
-    for (var item : order.items()) {
-      answer.append("\n• ").append(item.productName())
-        .append(" · ").append(item.color()).append(" / ").append(item.size())
-        .append(" · SL ").append(item.quantity());
+      answer.append("\nVị trí đơn hàng: ").append(simulatedStation(order.shippingAddress()));
     }
     return answer.toString();
   }

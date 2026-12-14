@@ -70,7 +70,7 @@ class FashionAIServiceTest {
   @Test
   void reportsOrderDetailsAndShowsSimulatedLocationOnlyWhileShipping() {
     var item = new OrderResponse.ItemResponse(1L, 2L, 3L, "Áo sơ mi", "M", "Trắng",
-      2, BigDecimal.valueOf(234500), null, true);
+      2, BigDecimal.valueOf(234500), "/assets/photos/product-3.jpg", true);
     var payment = new OrderResponse.PaymentResponse(1L, "COD", "Pending",
       BigDecimal.valueOf(499000), null, null);
     var shipping = new OrderResponse(123L, 8L, "Khách hàng", "0900000000",
@@ -84,18 +84,22 @@ class FashionAIServiceTest {
     when(store.info()).thenReturn(new StoreInfoService.Info(
       new StoreInfoService.Contact("1900 0000", null, "Nhổn, Hà Nội", null, null), List.of()));
 
-    var inTransit = service.chat(8L, new ChatRequest("123", 123L, null, null)).answer();
+    var lookup = service.chat(8L, new ChatRequest("123", 123L, null, null));
+    var inTransit = lookup.answer();
     assertTrue(inTransit.contains("Đơn hàng #123"));
     assertTrue(inTransit.contains("Trạng thái: Đang giao hàng"));
-    assertTrue(inTransit.contains("Áo sơ mi · Trắng / M · SL 2"));
+    assertEquals(123L, lookup.orderLookup().orderId());
+    assertEquals(List.of(item), lookup.orderLookup().items());
+    assertFalse(inTransit.contains(item.productName()));
     assertTrue(inTransit.contains("Địa chỉ giao: Đường Lê Duẩn, Đà Nẵng"));
     assertTrue(inTransit.contains("Tổng thanh toán: 499.000"));
-    assertTrue(inTransit.contains("Vị trí mô phỏng: Trạm trung chuyển trên tuyến Hà Nội → Đà Nẵng"));
+    assertTrue(inTransit.contains("Vị trí đơn hàng: Trạm trung chuyển trên tuyến Hà Nội → Đà Nẵng"));
     assertFalse(inTransit.contains("1900 0000"));
+    assertFalse(inTransit.contains("mô phỏng"));
 
     var completed = service.chat(8L, new ChatRequest("124", 124L, null, null)).answer();
     assertTrue(completed.contains("Trạng thái: Đã giao hàng"));
-    assertFalse(completed.contains("Vị trí mô phỏng"));
+    assertFalse(completed.contains("Vị trí đơn hàng"));
     verify(store, never()).contactText();
     verifyNoInteractions(provider, catalog);
   }
