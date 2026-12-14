@@ -3,6 +3,8 @@ package com.learnflow.backend.ai;
 import com.learnflow.backend.ai.dto.*;
 import com.learnflow.backend.catalog.CatalogService;
 import com.learnflow.backend.order.OrderService;
+import com.learnflow.backend.order.dto.OrderResponse;
+import java.text.NumberFormat;
 import java.util.*;
 import java.util.concurrent.*;
 import org.springframework.stereotype.Service;
@@ -84,19 +86,7 @@ public class FashionAIService {
     }
     if (orderId != null) {
       var order = orders.get(user, orderId, false);
-      return new ChatResponse(
-        "Tra cứu đơn hàng",
-        "Đơn hàng #" +
-          order.orderId() +
-          ": " +
-          statusLabel(order.orderStatus()) +
-          ". Thanh toán: " +
-          (order.payment() == null ? "chưa có thông tin" : statusLabel(order.payment().paymentStatus())) +
-          ". " +
-          store.contactText(),
-        null,
-        List.of()
-      );
+      return new ChatResponse("Tra cứu đơn hàng", orderSummary(order), null, List.of());
     }
     if (AdvisorText.orderQuestion(normalized)) return new ChatResponse(
       "Tra cứu đơn hàng", "Vui lòng nhập mã đơn hàng, ví dụ: Đơn hàng #123. Bạn chỉ có thể tra cứu đơn thuộc tài khoản của mình.",
@@ -279,6 +269,37 @@ public class FashionAIService {
       .map(com.learnflow.backend.catalog.dto.ProductResponse::productName)
       .collect(java.util.stream.Collectors.joining(", ")) +
       ". Xem giá, màu và kích cỡ còn hàng trên các thẻ sản phẩm bên dưới.";
+  }
+
+  private String orderSummary(OrderResponse order) {
+    var currency = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("vi-VN"));
+    var answer = new StringBuilder("Đơn hàng #").append(order.orderId())
+      .append("\nTrạng thái: ").append(statusLabel(order.orderStatus()))
+      .append("\nĐịa chỉ giao: ").append(order.shippingAddress())
+      .append("\nTổng thanh toán: ").append(currency.format(order.totalAmount()))
+      .append("\nThanh toán: ")
+      .append(order.payment() == null ? "Chưa có thông tin" : statusLabel(order.payment().paymentStatus()));
+    if ("Shipping".equals(order.orderStatus())) {
+      answer.append("\nVị trí mô phỏng: ").append(simulatedStation(order.shippingAddress()));
+    }
+    answer.append("\n\nSản phẩm:");
+    for (var item : order.items()) {
+      answer.append("\n• ").append(item.productName())
+        .append(" · ").append(item.color()).append(" / ").append(item.size())
+        .append(" · SL ").append(item.quantity());
+    }
+    return answer.toString();
+  }
+
+  private String simulatedStation(String shippingAddress) {
+    String storeAddress = store.info().contact().address();
+    String origin = storeAddress.substring(storeAddress.lastIndexOf(',') + 1).strip();
+    String destination = shippingAddress.substring(shippingAddress.lastIndexOf(',') + 1).strip();
+    String destinationName = destination.replaceFirst("(?iu)^(?:thành phố|tỉnh|tp\\.?)\\s+", "");
+    if (origin.equalsIgnoreCase(destinationName)) {
+      return "Trạm phân loại nội thành " + origin;
+    }
+    return "Trạm trung chuyển trên tuyến " + origin + " → " + destination;
   }
 
   private String statusLabel(String value) {

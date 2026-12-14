@@ -7,6 +7,8 @@ import com.learnflow.backend.ai.dto.ChatRequest;
 import com.learnflow.backend.catalog.CatalogService;
 import com.learnflow.backend.catalog.dto.ProductResponse;
 import com.learnflow.backend.order.OrderService;
+import com.learnflow.backend.order.dto.OrderResponse;
+import com.learnflow.backend.store.StoreInfoService;
 import java.math.BigDecimal;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -62,6 +64,39 @@ class FashionAIServiceTest {
       () -> service.chat(8L, lookup));
     assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, missing.status());
     verify(orders).get(8L, 123L, false);
+    verifyNoInteractions(provider, catalog);
+  }
+
+  @Test
+  void reportsOrderDetailsAndShowsSimulatedLocationOnlyWhileShipping() {
+    var item = new OrderResponse.ItemResponse(1L, 2L, 3L, "Áo sơ mi", "M", "Trắng",
+      2, BigDecimal.valueOf(234500), null, true);
+    var payment = new OrderResponse.PaymentResponse(1L, "COD", "Pending",
+      BigDecimal.valueOf(499000), null, null);
+    var shipping = new OrderResponse(123L, 8L, "Khách hàng", "0900000000",
+      "Đường Lê Duẩn, Đà Nẵng", BigDecimal.valueOf(499000), BigDecimal.valueOf(30000),
+      BigDecimal.ZERO, "Shipping", null, java.time.Instant.EPOCH, List.of(item), payment);
+    var delivered = new OrderResponse(124L, 8L, shipping.receiverName(), shipping.receiverPhone(),
+      shipping.shippingAddress(), shipping.totalAmount(), shipping.shippingFee(), shipping.discountAmount(),
+      "Delivered", null, shipping.createdAt(), shipping.items(), payment);
+    when(orders.get(8L, 123L, false)).thenReturn(shipping);
+    when(orders.get(8L, 124L, false)).thenReturn(delivered);
+    when(store.info()).thenReturn(new StoreInfoService.Info(
+      new StoreInfoService.Contact("1900 0000", null, "Nhổn, Hà Nội", null, null), List.of()));
+
+    var inTransit = service.chat(8L, new ChatRequest("123", 123L, null, null)).answer();
+    assertTrue(inTransit.contains("Đơn hàng #123"));
+    assertTrue(inTransit.contains("Trạng thái: Đang giao hàng"));
+    assertTrue(inTransit.contains("Áo sơ mi · Trắng / M · SL 2"));
+    assertTrue(inTransit.contains("Địa chỉ giao: Đường Lê Duẩn, Đà Nẵng"));
+    assertTrue(inTransit.contains("Tổng thanh toán: 499.000"));
+    assertTrue(inTransit.contains("Vị trí mô phỏng: Trạm trung chuyển trên tuyến Hà Nội → Đà Nẵng"));
+    assertFalse(inTransit.contains("1900 0000"));
+
+    var completed = service.chat(8L, new ChatRequest("124", 124L, null, null)).answer();
+    assertTrue(completed.contains("Trạng thái: Đã giao hàng"));
+    assertFalse(completed.contains("Vị trí mô phỏng"));
+    verify(store, never()).contactText();
     verifyNoInteractions(provider, catalog);
   }
 

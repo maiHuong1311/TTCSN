@@ -72,6 +72,42 @@ it('sends body measurements with the Vòng ba label and requires opt-in for Gemi
   );
   expect(await screen.findByText('Gợi ý size M.')).toBeInTheDocument();
 });
+it('looks up the order using only its number and links to its details', async () => {
+  const chat = vi.spyOn(ai, 'createChat').mockResolvedValue({
+    mode: 'Tra cứu đơn hàng',
+    answer: 'Trạng thái: Đang giao hàng',
+    suggestedSize: null,
+    products: [],
+  });
+  mount(<AdvisorPage />);
+  const user = userEvent.setup();
+
+  await user.click(screen.getByRole('button', { name: 'Tra cứu đơn hàng' }));
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('spinbutton')).toHaveLength(1);
+  await user.type(screen.getByRole('spinbutton', { name: 'Mã đơn hàng' }), '123');
+  await user.click(screen.getByRole('button', { name: 'Tra cứu' }));
+
+  expect(await screen.findByText('Trạng thái: Đang giao hàng')).toBeInTheDocument();
+  expect(chat).toHaveBeenCalledWith(
+    {
+      message: 'Đơn hàng #123',
+      orderId: 123,
+      heightCm: null,
+      weightKg: null,
+      allowExternalAi: false,
+    },
+    expect.any(Function),
+  );
+  expect(screen.getByRole('link', { name: 'Xem chi tiết đơn hàng' })).toHaveAttribute(
+    'href',
+    '/orders/123',
+  );
+  await user.click(screen.getByRole('button', { name: 'Quay lại tư vấn' }));
+  expect(screen.getByRole('textbox', { name: 'Bạn cần tư vấn điều gì?' })).toBeVisible();
+});
 it('shows the supplied hip measurement column as Vòng ba in size tables', () => {
   mount(<SizeGuidePage />, '/size-guide');
   expect(

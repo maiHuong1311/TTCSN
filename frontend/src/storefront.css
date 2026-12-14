@@ -2421,6 +2421,7 @@ th {
 .policy-section p { line-height: 1.85; }
 .size-guide-page table caption { padding: 12px; text-align: left; font-weight: 600; }
 .advisor-answer { white-space: pre-line; }
+.advisor-order-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .advisor-quick-questions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
 .advisor-quick-questions button { white-space: normal; text-align: left; }
 .advisor-extra-fields { margin: 8px 0 22px; }
