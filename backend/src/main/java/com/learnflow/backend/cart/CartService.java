@@ -115,11 +115,21 @@ public class CartService {
         return get(u);
     }
 
-    public List<CartItem> checkoutItems(Long u) {
-        return items.findByCartIdOrderByVariantId(cart(u).id);
+    public List<CartItem> checkoutItems(Long u, List<Long> cartItemIds) {
+        var lines = items.findByCartIdOrderByVariantId(cart(u).id);
+        if (cartItemIds == null) return lines;
+        var selected = new HashSet<>(cartItemIds);
+        if (selected.isEmpty()) throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Vui lòng chọn ít nhất một sản phẩm để thanh toán."
+        );
+        var matching = lines.stream().filter(line -> selected.contains(line.id)).toList();
+        if (matching.size() != cartItemIds.size()) throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Sản phẩm đã chọn không còn trong giỏ hàng. Vui lòng chọn lại."
+        );
+        return matching;
     }
 
-    public void clear(Long u) {
-        items.deleteByCartId(cart(u).id);
+    public void removeCheckedOut(List<CartItem> checkedOut) {
+        items.deleteAll(checkedOut);
     }
 }

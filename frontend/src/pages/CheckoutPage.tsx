@@ -3,7 +3,7 @@ import { AvailableCoupons } from '../components/catalog/AvailableCoupons';
 import { display } from '../lib/labels';
 import { useState } from 'react';
 import { productImageUrl } from '../lib/images';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCart, useAddresses, shopKeys } from '../hooks/useShop';
 import { createQuote, createOrder } from '../api/shop';
@@ -13,6 +13,7 @@ import { Dialog } from '../components/ui/Dialog';
 import { ErrorMessage, Loading, Empty } from '../components/ui/Feedback';
 import { Button } from '../components/ui/Button';
 import { form, str, money } from '../lib/format';
+import { canCheckoutItem, cartSelection, cartSelectionSearch } from '../lib/cartSelection';
 export function CheckoutPage() {
   const cart = useCart();
   const addresses = useAddresses();
@@ -21,10 +22,26 @@ export function CheckoutPage() {
   const [couponDraft, setCouponDraft] = useState('');
   const [addressId, setAddressId] = useState<number>();
   const [method, setMethod] = useState('COD');
+  const [params] = useSearchParams();
+  const requested = cartSelection(params);
+  const items = cart.data?.items ?? [];
+  const selectedItems =
+    requested === undefined ? items : items.filter((item) => requested.includes(item.cartItemId));
+  const selectedIds = selectedItems.map((item) => item.cartItemId);
+  const missingItems = requested !== undefined && selectedItems.length !== requested.length;
+  const unavailable = selectedItems.some((item) => !canCheckoutItem(item));
+  const canQuote = selectedIds.length > 0 && !missingItems && !unavailable;
+  const subtotal = selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0);
+  const editCartLink = '/cart' + (requested === undefined ? '' : cartSelectionSearch(requested));
   const quote = useQuery({
-    queryKey: [...shopKeys.cart(), 'quote', coupon, cart.data?.subtotal],
-    queryFn: () => createQuote(coupon),
-    enabled: !!cart.data?.items.length,
+    queryKey: [
+      ...shopKeys.cart(),
+      'quote',
+      coupon,
+      selectedItems.map((i) => [i.cartItemId, i.quantity, i.unitPrice]),
+    ],
+    queryFn: () => createQuote(coupon, selectedIds),
+    enabled: canQuote,
     retry: false,
   });
   const qc = useQueryClient();
@@ -50,6 +67,17 @@ export function CheckoutPage() {
         <Link to="/shop">Khám phá bộ sưu tập</Link>
       </Empty>
     );
+  if (!canQuote)
+    return (
+      <Empty
+        title={missingItems || unavailable ? 'Sản phẩm đã chọn đã thay đổi' : 'Chưa chọn sản phẩm'}
+      >
+        <p>Vui lòng quay lại giỏ hàng để kiểm tra và chọn sản phẩm muốn thanh toán.</p>
+        <Link className="button outline" to={editCartLink}>
+          Quay lại giỏ hàng
+        </Link>
+      </Empty>
+    );
   const selected =
     addressId ?? addresses.data.find((a) => a.isDefault)?.addressId ?? addresses.data[0]?.addressId;
   return (
@@ -60,12 +88,13 @@ export function CheckoutPage() {
         <form
           onSubmit={(e) => {
             const f = form(e);
-            if (selected)
+            if (selected && quote.isSuccess && !quote.isFetching && !order.isPending)
               order.mutate({
                 addressId: selected,
                 paymentMethod: method,
                 couponCode: coupon,
                 note: str(f, 'note'),
+                cartItemIds: selectedIds,
               });
           }}
         >
@@ -161,7 +190,7 @@ export function CheckoutPage() {
         </form>
         <aside className="panel order-summary">
           <h2>Sản phẩm đã chọn.</h2>
-          {cart.data.items.map((i) => (
+          {selectedItems.map((i) => (
             <div className="summary-item" key={i.cartItemId}>
               <img src={productImageUrl(i.imageUrl, i.productId)} alt="" />
               <div>
@@ -173,6 +202,9 @@ export function CheckoutPage() {
               <span>{money(i.unitPrice * i.quantity)}</span>
             </div>
           ))}
+          <Link className="text-button" to={editCartLink}>
+            Đổi sản phẩm đã chọn
+          </Link>
           <div className="coupon-field">
             <input
               aria-label="Mã giảm giá"
@@ -201,9 +233,12 @@ export function CheckoutPage() {
             </button>
           )}
           <AvailableCoupons
-            subtotal={cart.data.subtotal}
+            subtotal={subtotal}
             selectedCode={quote.isSuccess && !quote.isFetching ? coupon : undefined}
-            onApply={(code) => { setCouponDraft(code); setCoupon(code); }}
+            onApply={(code) => {
+              setCouponDraft(code);
+              setCoupon(code);
+            }}
           />
           <ErrorMessage error={quote.error} />
           {quote.data && (

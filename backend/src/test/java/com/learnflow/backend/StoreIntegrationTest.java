@@ -384,6 +384,45 @@ class StoreIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void checkoutOnlySelectedItemsUsesTheirPricesAndLeavesTheRestInCart() throws Exception {
+        var first = postJson("/api/carts/current/items", Map.of("variantId", 1, "quantity", 1), token, 200)
+            .get("items").get(0);
+        var cart = postJson("/api/carts/current/items", Map.of("variantId", 5, "quantity", 2), token, 200);
+        var remaining = cart.get("items").get(1);
+        long selectedId = first.get("cartItemId").asLong();
+        long remainingId = remaining.get("cartItemId").asLong();
+        assertNotEquals(selectedId, remainingId);
+
+        String other = register("select" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+        long foreignId = postJson("/api/carts/current/items", Map.of("variantId", 1, "quantity", 1), other, 200)
+            .get("items").get(0).get("cartItemId").asLong();
+        postJson("/api/orders/quote", Map.of("cartItemIds", List.of()), token, 400);
+        postJson("/api/orders/quote", Map.of("cartItemIds", List.of(selectedId, foreignId)), token, 400);
+        postJson("/api/orders/quote", Map.of("cartItemIds", List.of(selectedId, selectedId)), token, 400);
+
+        var selected = Map.of("cartItemIds", List.of(selectedId), "couponCode", "WELCOME10");
+        var quote = postJson("/api/orders/quote", selected, token, 200);
+        assertEquals(390000, quote.get("subtotal").asInt());
+        assertEquals(30000, quote.get("shippingFee").asInt());
+        assertEquals(39000, quote.get("discountAmount").asInt());
+        long addressId = address();
+        postJson("/api/orders", Map.of("addressId", addressId, "paymentMethod", "COD",
+            "cartItemIds", List.of(foreignId)), token, 400);
+        var order = postJson("/api/orders", Map.of("addressId", addressId, "paymentMethod", "COD",
+            "couponCode", "WELCOME10", "cartItemIds", List.of(selectedId)), token, 200);
+        assertEquals(quote.get("totalAmount").asInt(), order.get("totalAmount").asInt());
+        assertEquals(1, order.get("items").size());
+        assertEquals(1, order.get("items").get(0).get("variantId").asInt());
+        mvc.perform(get("/api/carts/current").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].cartItemId").value((int) remainingId))
+            .andExpect(jsonPath("$.items[0].quantity").value(2))
+            .andExpect(jsonPath("$.items[0].stockQuantity").value(remaining.get("stockQuantity").asInt()));
+        postJson("/api/orders", Map.of("addressId", addressId, "paymentMethod", "COD",
+            "cartItemIds", List.of(selectedId)), token, 400);
+    }
+
+    @Test
     void checkoutUsesServerPricesAndCancellationRestoresStock() throws Exception {
         int before = json(
             mvc

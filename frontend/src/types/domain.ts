@@ -171,6 +171,7 @@ export interface CheckoutRequest {
   paymentMethod: string;
   couponCode: string;
   note: string;
+  cartItemIds?: number[];
 }
 export interface Order {
   orderId: number;

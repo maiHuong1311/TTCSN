@@ -2586,3 +2586,38 @@ th {
     scroll-margin-top: 100px;
   }
 }
+
+.cart-select-all {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cart-select-all input,
+.cart-item .cart-item-selection {
+  accent-color: var(--brand);
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+}
+
+.cart-item .cart-item-selection {
+  align-self: center;
+}
+
+@media (max-width: 480px) {
+  .cart-item {
+    gap: 10px;
+  }
+
+  .cart-item img {
+    width: 64px;
+    height: 86px;
+  }
+}

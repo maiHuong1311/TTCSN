@@ -28,7 +28,7 @@ public class OrderController {
 
     @PostMapping("/quote")
     public QuoteResponse quote(Authentication a, @Valid @RequestBody QuoteRequest r) {
-        return s.quote((Long) a.getPrincipal(), r.couponCode());
+        return s.quote((Long) a.getPrincipal(), r.couponCode(), r.cartItemIds());
     }
 
     @PostMapping

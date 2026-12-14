@@ -3,6 +3,8 @@ package com.learnflow.backend.order;
 import com.learnflow.backend.address.AddressService;
 import com.learnflow.backend.auth.AuthService;
 import com.learnflow.backend.cart.CartService;
+import com.learnflow.backend.cart.domain.CartItem;
+import com.learnflow.backend.catalog.domain.ProductVariant;
 import com.learnflow.backend.catalog.CatalogService;
 import com.learnflow.backend.common.web.ApiException;
 import com.learnflow.backend.coupon.CouponService;
@@ -51,28 +53,51 @@ public class OrderService {
         clock = k;
     }
 
-    public QuoteResponse quote(Long u, String code) {
-        var cart = carts.get(u);
-        if (cart.items().isEmpty()) throw bad("Cart is empty");
+    public QuoteResponse quote(Long u, String code, List<Long> cartItemIds) {
+        var lines = carts.checkoutItems(u, cartItemIds);
+        if (lines.isEmpty()) throw bad("Cart is empty");
+        return quote(u, code, subtotal(priceLines(lines)));
+    }
+
+    private record PricedLine(ProductVariant variant, int quantity, BigDecimal unitPrice) {}
+
+    private List<PricedLine> priceLines(List<CartItem> lines) {
+        return lines.stream().map(line -> {
+            var variant = catalog.variant(line.variantId);
+            var product = catalog.product(variant.productId);
+            if (!"Active".equals(product.status) || line.quantity > variant.stockQuantity) {
+                throw bad("Product unavailable or insufficient stock");
+            }
+            return new PricedLine(variant, line.quantity, product.salePrice == null ? product.price : product.salePrice);
+        }).toList();
+    }
+
+    private BigDecimal subtotal(List<PricedLine> lines) {
+        return lines.stream()
+            .map(line -> line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private QuoteResponse quote(Long u, String code, BigDecimal subtotal) {
         BigDecimal discount = BigDecimal.ZERO;
         if (code != null && !code.isBlank()) {
             var c = coupons.lock(code);
             // Checkout holds the customer lock until commit, so simultaneous orders
             // cannot both pass this check. Cancelled orders also consume the one use.
             if (orders.existsByUserIdAndCouponId(u, c.id)) throw bad("Coupon already used by customer");
-            discount = coupons.discount(c, cart.subtotal(), orders.countByCouponId(c.id));
+            discount = coupons.discount(c, subtotal, orders.countByCouponId(c.id));
         }
         BigDecimal fee =
-            cart.subtotal().compareTo(BigDecimal.valueOf(1000000)) >= 0
+            subtotal.compareTo(BigDecimal.valueOf(1000000)) >= 0
                 ? BigDecimal.ZERO
                 : BigDecimal.valueOf(30000);
-        return new QuoteResponse(cart.subtotal(), fee, discount, cart.subtotal().add(fee).subtract(discount));
+        return new QuoteResponse(subtotal, fee, discount, subtotal.add(fee).subtract(discount));
     }
 
     public OrderResponse checkout(Long u, CheckoutRequest r) {
         users.lockUser(u);
         var address = addresses.require(u, r.addressId());
-        var lines = carts.checkoutItems(u);
+        var lines = carts.checkoutItems(u, r.cartItemIds());
         if (lines.isEmpty()) throw bad("Cart is empty");
         // Match the admin lock order: products first, then variants, each in ascending ID order.
         lines
@@ -86,7 +111,8 @@ public class OrderService {
             .map(i -> i.variantId)
             .sorted()
             .forEach(catalog::lockVariant);
-        var quote = quote(u, r.couponCode());
+        var priced = priceLines(lines);
+        var quote = quote(u, r.couponCode(), subtotal(priced));
         ShopOrder o = new ShopOrder();
         o.userId = u;
         o.receiverName = address.receiverName;
@@ -100,18 +126,17 @@ public class OrderService {
         o.createdAt = clock.instant();
         if (r.couponCode() != null && !r.couponCode().isBlank()) o.couponId = coupons.lock(r.couponCode()).id;
         orders.save(o);
-        for (var line : lines) {
-            catalog.takeStock(line.variantId, line.quantity);
-            var variant = catalog.variant(line.variantId);
-            var product = catalog.product(variant.productId);
+        for (var line : priced) {
+            var variant = line.variant();
+            catalog.takeStock(variant.id, line.quantity());
             OrderItem i = new OrderItem();
             i.orderId = o.id;
             i.variantId = variant.id;
-            i.quantity = line.quantity;
+            i.quantity = line.quantity();
             i.imageUrl = catalog.variantPhoto(variant);
-            i.unitPrice = product.salePrice == null ? product.price : product.salePrice;
+            i.unitPrice = line.unitPrice();
             items.save(i);
-            if (r.trackingConsent()) catalog.trackEvent(u, product.id, "Purchase");
+            if (r.trackingConsent()) catalog.trackEvent(u, variant.productId, "Purchase");
         }
         Payment p = new Payment();
         p.orderId = o.id;
@@ -119,7 +144,7 @@ public class OrderService {
         p.paymentStatus = "Pending";
         p.amount = o.totalAmount;
         payments.save(p);
-        carts.clear(u);
+        carts.removeCheckedOut(lines);
         return response(o);
     }
 

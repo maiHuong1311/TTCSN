@@ -44,10 +44,10 @@ export const saveAddress = (r: AddressRequest, id?: number) =>
   });
 export const deleteAddress = (id: number) =>
   request<void>(`/addresses/${id}`, { method: 'DELETE' });
-export const createQuote = (couponCode: string) =>
+export const createQuote = (couponCode: string, cartItemIds?: number[]) =>
   request<Quote>('/orders/quote', {
     method: 'POST',
-    body: body({ couponCode }),
+    body: body({ couponCode, cartItemIds }),
   });
 export const createOrder = (r: CheckoutRequest) =>
   request<Order>('/orders', { method: 'POST', body: body({ ...r, trackingConsent: useUIStore.getState().tracking }) });
