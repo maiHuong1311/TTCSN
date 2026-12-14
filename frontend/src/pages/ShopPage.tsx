@@ -5,20 +5,24 @@ import { useSearchParams } from 'react-router-dom';
 import { useProducts, useCategories, useBrands } from '../hooks/useCatalog';
 import { ProductCard } from '../components/catalog/ProductCard';
 import { ErrorMessage, Loading, Empty } from '../components/ui/Feedback';
-import { Icon } from '../components/ui/Icon';
 import { Button } from '../components/ui/Button';
 export function ShopPage() {
   const [params, setParams] = useSearchParams();
   const filters = {
     q: params.get('q') || '',
     categoryId: params.get('categoryId') || '',
-    gender: params.get('gender') || '',
     brand: params.get('brand') || '',
     minPrice: params.get('minPrice') || '',
     maxPrice: params.get('maxPrice') || '',
     page: Math.max(0, Number(params.get('page')) || 0),
     size: 12,
   };
+  useEffect(() => {
+    if (!params.has('gender')) return;
+    const next = new URLSearchParams(params);
+    next.delete('gender');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
   const tracking = useUIStore((s) => s.tracking);
   useEffect(() => {
     if (!tracking || filters.q.trim().length < 2 || filters.q.length > 100) return;
@@ -63,6 +67,7 @@ export function ShopPage() {
         <div className="category-tabs">
           <button
             className={!filters.categoryId ? 'active' : ''}
+            aria-pressed={!filters.categoryId}
             onClick={() => change('categoryId', '')}
           >
             Tất cả
@@ -71,31 +76,21 @@ export function ShopPage() {
             <button
               key={c.categoryId}
               className={filters.categoryId === String(c.categoryId) ? 'active' : ''}
+              aria-pressed={filters.categoryId === String(c.categoryId)}
               onClick={() => change('categoryId', String(c.categoryId))}
             >
               {c.categoryName}
             </button>
           ))}
         </div>
-        <label className="search-field">
-          <Icon name="search" />
-          <input
-            aria-label="Tìm sản phẩm"
-            placeholder="Tìm sản phẩm bạn yêu thích"
-            value={filters.q}
-            onChange={(e) => change('q', e.target.value)}
-          />
-        </label>
-        <select
-          aria-label="Lọc theo đối tượng"
-          value={filters.gender}
-          onChange={(e) => change('gender', e.target.value)}
-        >
-          <option value="">Tất cả đối tượng</option>
-          <option value="Female">Nữ</option>
-          <option value="Male">Nam</option>
-          <option value="Unisex">Nam và nữ</option>
-        </select>
+        {filters.q && (
+          <div className="catalog-search-query">
+            <span>Kết quả cho “{filters.q}”</span>
+            <button type="button" className="text-button" onClick={() => change('q', '')}>
+              Xóa từ khóa
+            </button>
+          </div>
+        )}
       </div>
       <PriceAndBrandFilters
         key={JSON.stringify([filters.brand, filters.minPrice, filters.maxPrice])}

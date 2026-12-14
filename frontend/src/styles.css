@@ -686,24 +686,14 @@ footer strong {
   color: var(--green);
   border-color: var(--green);
 }
-.search-field {
+.catalog-search-query {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 240px;
-}
-.search-field input {
-  border: 0;
-  background: transparent;
-  font-size: 11px;
-  padding: 10px 0;
-}
-.filter-bar select {
-  width: 140px;
-  border: 0;
-  background: transparent;
-  font-size: 11px;
-  padding: 10px 0;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .catalog-price-filters {
   display: flex;
@@ -1519,9 +1509,6 @@ td .text-button {
   .category-tabs {
     gap: 20px;
   }
-  .search-field {
-    max-width: 200px;
-  }
   .checkout-layout {
     gap: 4%;
   }
@@ -1693,13 +1680,6 @@ td .text-button {
   .category-tabs {
     flex: 100%;
     gap: 25px;
-  }
-  .search-field {
-    flex: 1;
-    max-width: none;
-  }
-  .filter-bar select {
-    width: 135px;
   }
   .product-detail {
     gap: 5%;
@@ -2054,13 +2034,6 @@ td .text-button {
     gap: 10px;
     padding: 10px 0 12px;
     margin-bottom: 25px;
-  }
-  .search-field input {
-    font-size: 10px;
-  }
-  .filter-bar select {
-    font-size: 10px;
-    width: 110px;
   }
   .pagination {
     gap: 20px;

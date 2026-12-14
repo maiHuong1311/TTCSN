@@ -16,7 +16,7 @@ function CurrentSearch() {
 
 it('validates price ranges and applies brand and price without dropping the other filters', async () => {
   render(
-    <MemoryRouter initialEntries={['/shop?q=linen&categoryId=2&page=3']}>
+    <MemoryRouter initialEntries={['/shop?q=linen&categoryId=2&gender=Female&page=3']}>
       <ShopPage />
       <CurrentSearch />
     </MemoryRouter>,
@@ -24,6 +24,10 @@ it('validates price ranges and applies brand and price without dropping the othe
   const user = userEvent.setup();
   const currentSearch = () =>
     new URLSearchParams(screen.getByLabelText('Bộ lọc trong đường dẫn').textContent ?? '');
+  expect(screen.queryByPlaceholderText('Tìm sản phẩm bạn yêu thích')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Lọc theo đối tượng')).not.toBeInTheDocument();
+  expect(currentSearch().has('gender')).toBe(false);
+
   const max = screen.getByLabelText('Giá đến (VNĐ)');
   await user.selectOptions(screen.getByLabelText('Thương hiệu'), 'Studio');
   await user.type(screen.getByLabelText('Giá từ (VNĐ)'), '200000');
@@ -45,4 +49,6 @@ it('validates price ranges and applies brand and price without dropping the othe
 
   await user.click(screen.getByRole('button', { name: 'Bỏ lọc giá và thương hiệu' }));
   expect(Object.fromEntries(currentSearch())).toEqual({ q: 'linen', categoryId: '2' });
+  await user.click(screen.getByRole('button', { name: 'Xóa từ khóa' }));
+  expect(Object.fromEntries(currentSearch())).toEqual({ categoryId: '2' });
 });

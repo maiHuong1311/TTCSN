@@ -952,10 +952,6 @@ th {
   color: var(--brand);
   border-color: var(--brand);
 }
-.filter-bar select,
-.search-field input {
-  font-size: 11px;
-}
 .collection-heading .eyebrow {
   color: var(--brand);
 }
