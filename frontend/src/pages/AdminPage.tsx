@@ -2,7 +2,7 @@ import { couponKeys } from '../hooks/useCoupons';
 import { display } from '../lib/labels';
 import { productImageUrl } from '../lib/images';
 import { ImagePicker } from '../components/catalog/ImagePicker';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as api from '../api/admin';
 import {
@@ -235,10 +235,12 @@ function Products() {
       {edit && (
         <Dialog
           title={edit === 'new' ? 'Thêm sản phẩm' : 'Chỉnh sửa sản phẩm'}
+          className="product-editor-dialog"
           onClose={() => setEdit(null)}
         >
           <ProductForm
             product={edit === 'new' ? undefined : edit}
+            onCancel={() => setEdit(null)}
             onSaved={() => {
               setEdit(null);
               refresh();
@@ -249,15 +251,23 @@ function Products() {
     </>
   );
 }
-function ProductForm({ product: p, onSaved }: { product?: Product; onSaved: () => void }) {
+function ProductForm({
+  product: p,
+  onCancel,
+  onSaved,
+}: {
+  product?: Product;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
   const categories = useCategories();
   const [images, setImages] = useState<string[]>(p?.images.map((i) => i.imageUrl) || []);
   const [uploads, setUploads] = useState(0);
   const uploadBusy = (busy: boolean) => setUploads((n) => n + (busy ? 1 : -1));
-  const [variants, setVariants] = useState<ProductRequest['variants']>(
-    p?.variants.map((v) => ({ ...v })) || [
-      { size: '', color: 'Màu cát', stockQuantity: 20, sku: '' },
-    ],
+  const nextRowId = useRef(p?.variants.length ?? 1);
+  const [variants, setVariants] = useState(
+    (p?.variants ?? [{ size: '', color: '', stockQuantity: 0, sku: '', imageUrl: null }])
+      .map((v, rowId) => ({ ...v, rowId, variantId: 'variantId' in v ? v.variantId : undefined })),
   );
   const save = useMutation({
     mutationFn: (f: FormData) =>
@@ -269,11 +279,14 @@ function ProductForm({ product: p, onSaved }: { product?: Product; onSaved: () =
           brand: str(f, 'brand'),
           material: str(f, 'material'),
           sizeChartCode: str(f, 'sizeChartCode') || null,
-          gender: str(f, 'gender'),
+          gender: p?.gender || 'Female',
           price: Number(f.get('price')),
           salePrice: numberOrNull(f, 'salePrice'),
           status: str(f, 'status'),
-          variants: variants.map((v) => ({ ...v, imageUrl: v.imageUrl?.trim() || null })),
+          variants: variants.map(({ rowId: _rowId, imageUrl, ...v }) => ({
+            ...v,
+            imageUrl: imageUrl?.trim() || null,
+          })),
           images,
         },
         p?.productId,
@@ -285,202 +298,217 @@ function ProductForm({ product: p, onSaved }: { product?: Product; onSaved: () =
   }
   return (
     <form
+      className="product-editor"
       onSubmit={(e) => {
         const data = form(e);
         if (!uploads && !save.isPending) save.mutate(data);
       }}
     >
-      <fieldset className="product-form-fields" disabled={uploads > 0 || save.isPending}>
-        <div className="form-grid">
-          <label>
-            Tên sản phẩm
-            <input name="productName" defaultValue={p?.productName} required maxLength={255} />
-          </label>
-          <label>
-            Danh mục
-            <select name="categoryId" defaultValue={p?.categoryId} required>
-              <option value="">Chọn danh mục</option>
-              {categories.data?.map((c) => (
-                <option key={c.categoryId} value={c.categoryId}>
-                  {c.categoryName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Thương hiệu
-            <input name="brand" defaultValue={p?.brand || 'FORME'} maxLength={100} />
-          </label>
-          <label>
-            Chất liệu
-            <input name="material" defaultValue={p?.material} maxLength={100} />
-          </label>
-          <label>
-            Bảng size áp dụng
-            <select name="sizeChartCode" defaultValue={p?.sizeChartCode || ''}>
-              <option value="">Chưa có / Không áp dụng</option>
-              <option value="SIZE_AO_NU">Áo nữ</option>
-              <option value="SIZE_QUAN_NU">Quần nữ</option>
-              <option value="SIZE_CHAN_VAY">Chân váy</option>
-              <option value="SIZE_DAM">Váy liền / đầm</option>
-            </select>
-          </label>
-          <label>
-            Đối tượng
-            <select name="gender" defaultValue={p?.gender || 'Unisex'}>
-              <option value="Unisex">Nam và nữ</option>
-              <option value="Female">Nữ</option>
-              <option value="Male">Nam</option>
-            </select>
-          </label>
-          <label>
-            Trạng thái
-            <select name="status" defaultValue={p?.status || 'Active'}>
-              <option value="Active">Đang hoạt động</option>
-              <option value="Inactive">Ngừng bán</option>
-            </select>
-          </label>
-          <label>
-            Giá gốc (VNĐ)
-            <input
-              name="price"
-              type="number"
-              min="0.01"
-              step="0.01"
-              required
-              defaultValue={p?.price}
-            />
-          </label>
-          <label>
-            Giá khuyến mãi (không bắt buộc)
-            <input
-              name="salePrice"
-              type="number"
-              min="0"
-              step="0.01"
-              defaultValue={p?.salePrice ?? ''}
-            />
-          </label>
-        </div>
-        <label>
-          Mô tả
-          <textarea name="description" defaultValue={p?.description} maxLength={20000} />
-        </label>
-        <ImagePicker
-          label="Ảnh sản phẩm"
-          images={images}
-          onChange={setImages}
-          multiple
-          onBusyChange={uploadBusy}
-        />
-        <h3>Kích cỡ, màu sắc và tồn kho</h3>
-        <p className="subtle">Đặt tồn kho bằng 0 để ngừng bán một biến thể hiện có.</p>
-        <p className="subtle">
-          Kích cỡ không bắt buộc. Để trống nếu sản phẩm không phân kích cỡ; hệ thống sẽ lưu là
-          Freesize.
-        </p>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Kích cỡ</th>
-                <th>Màu sắc</th>
-                <th>Tồn kho</th>
-                <th>SKU</th>
-                <th>Ảnh theo màu</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {variants.map((v, n) => (
-                <tr key={n}>
-                  <td>
+      <div className="product-editor-body">
+        <fieldset className="product-form-fields" disabled={uploads > 0 || save.isPending}>
+          <div className="product-editor-overview">
+            <section className="product-editor-section" aria-labelledby="product-info-heading">
+              <h3 id="product-info-heading">Thông tin sản phẩm</h3>
+              <div className="form-grid">
+                <label className="product-editor-wide">
+                  Tên sản phẩm
+                  <input name="productName" defaultValue={p?.productName} required maxLength={255} />
+                </label>
+                <label>
+                  Danh mục
+                  <select name="categoryId" defaultValue={p?.categoryId} required>
+                    <option value="">Chọn danh mục</option>
+                    {categories.data?.map((c) => (
+                      <option key={c.categoryId} value={c.categoryId}>
+                        {c.categoryName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Bảng size
+                  <select name="sizeChartCode" defaultValue={p?.sizeChartCode || ''}>
+                    <option value="">Không áp dụng</option>
+                    <option value="SIZE_AO_NU">Áo nữ</option>
+                    <option value="SIZE_QUAN_NU">Quần nữ</option>
+                    <option value="SIZE_CHAN_VAY">Chân váy</option>
+                    <option value="SIZE_DAM">Váy liền / đầm</option>
+                  </select>
+                </label>
+                <label>
+                  Thương hiệu
+                  <input name="brand" defaultValue={p?.brand || 'FORME'} maxLength={100} />
+                </label>
+                <label>
+                  Chất liệu
+                  <input name="material" defaultValue={p?.material} maxLength={100} />
+                </label>
+                <label className="product-editor-wide">
+                  Mô tả
+                  <textarea name="description" defaultValue={p?.description} maxLength={20000} />
+                </label>
+              </div>
+            </section>
+            <div className="product-editor-side">
+              <section className="product-editor-section" aria-labelledby="product-pricing-heading">
+                <h3 id="product-pricing-heading">Giá và trạng thái</h3>
+                <div className="form-grid">
+                  <label>
+                    Giá gốc (VNĐ)
                     <input
-                      aria-label={'Kích cỡ ' + (n + 1)}
-                      value={v.size}
-                      onChange={(e) => variant(n, 'size', e.target.value)}
-                      placeholder="Freesize"
-                      maxLength={10}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      aria-label={'Màu sắc ' + (n + 1)}
-                      value={v.color}
-                      onChange={(e) => variant(n, 'color', e.target.value)}
-                      required
-                      maxLength={50}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      aria-label={'Tồn kho ' + (n + 1)}
+                      name="price"
                       type="number"
-                      min={0}
-                      value={v.stockQuantity}
-                      onChange={(e) => variant(n, 'stockQuantity', Number(e.target.value))}
+                      min="0.01"
+                      max="9999999999.99"
+                      step="0.01"
                       required
+                      defaultValue={p?.price}
                     />
-                  </td>
-                  <td>
+                  </label>
+                  <label>
+                    Giá khuyến mãi (VNĐ)
                     <input
-                      aria-label={'SKU ' + (n + 1)}
-                      value={v.sku}
-                      onChange={(e) => variant(n, 'sku', e.target.value)}
-                      required
-                      maxLength={100}
+                      name="salePrice"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      defaultValue={p?.salePrice ?? ''}
+                      placeholder="Không bắt buộc"
                     />
-                  </td>
-                  <td>
-                    <ImagePicker
-                      label={'Ảnh biến thể ' + (n + 1)}
-                      images={v.imageUrl ? [v.imageUrl] : []}
-                      onBusyChange={uploadBusy}
-                      onChange={(urls) =>
-                        setVariants((all) =>
-                          all.map((item, i) =>
-                            i === n ||
-                            (v.color.trim() &&
-                              item.color.trim().toLowerCase() === v.color.trim().toLowerCase())
-                              ? { ...item, imageUrl: urls[0] || null }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </td>
-                  <td>
+                  </label>
+                  <label className="product-editor-wide">
+                    Trạng thái
+                    <select name="status" defaultValue={p?.status || 'Active'}>
+                      <option value="Active">Đang bán</option>
+                      <option value="Inactive">Ngừng bán</option>
+                    </select>
+                  </label>
+                </div>
+              </section>
+              <section className="product-editor-section product-editor-gallery" aria-label="Ảnh sản phẩm">
+                <ImagePicker
+                  label="Ảnh sản phẩm"
+                  images={images}
+                  onChange={setImages}
+                  multiple
+                  onBusyChange={uploadBusy}
+                />
+              </section>
+            </div>
+          </div>
+          <section className="product-editor-section" aria-labelledby="product-variants-heading">
+            <div className="product-variants-heading">
+              <h3 id="product-variants-heading">Biến thể và tồn kho</h3>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  const rowId = nextRowId.current++;
+                  setVariants((v) => [
+                    ...v,
+                    { rowId, variantId: undefined, size: '', color: '', stockQuantity: 0, sku: '', imageUrl: null },
+                  ]);
+                }}
+              >
+                + Thêm biến thể
+              </button>
+            </div>
+            <p className="subtle">Để trống kích cỡ cho Freesize. Tồn kho 0 nghĩa là hết hàng.</p>
+            <div className="product-variant-list">
+              {variants.map((v, n) => (
+                <div className="product-variant-card" key={v.rowId}>
+                  <div className="form-grid product-variant-fields">
+                    <label>
+                      Màu sắc
+                      <input
+                        aria-label={'Màu sắc ' + (n + 1)}
+                        value={v.color}
+                        onChange={(e) => variant(n, 'color', e.target.value)}
+                        placeholder="Ví dụ: Đen"
+                        required
+                        maxLength={50}
+                      />
+                    </label>
+                    <label>
+                      Kích cỡ
+                      <input
+                        aria-label={'Kích cỡ ' + (n + 1)}
+                        value={v.size}
+                        onChange={(e) => variant(n, 'size', e.target.value)}
+                        placeholder="Freesize"
+                        maxLength={10}
+                      />
+                    </label>
+                    <label>
+                      Tồn kho
+                      <input
+                        aria-label={'Tồn kho ' + (n + 1)}
+                        type="number"
+                        min={0}
+                        value={v.stockQuantity}
+                        onChange={(e) => variant(n, 'stockQuantity', Number(e.target.value))}
+                        required
+                      />
+                    </label>
+                    <label>
+                      SKU
+                      <input
+                        aria-label={'SKU ' + (n + 1)}
+                        value={v.sku}
+                        onChange={(e) => variant(n, 'sku', e.target.value)}
+                        required
+                        maxLength={100}
+                      />
+                    </label>
+                  </div>
+                  <div className="product-variant-options">
+                    <details>
+                      <summary>{v.imageUrl ? 'Xem ảnh theo màu' : 'Thêm ảnh theo màu'}</summary>
+                      <ImagePicker
+                        label={'Ảnh biến thể ' + (n + 1)}
+                        images={v.imageUrl ? [v.imageUrl] : []}
+                        onBusyChange={uploadBusy}
+                        onChange={(urls) =>
+                          setVariants((all) =>
+                            all.map((item, i) =>
+                              i === n ||
+                              (v.color.trim() &&
+                                item.color.trim().toLowerCase() === v.color.trim().toLowerCase())
+                                ? { ...item, imageUrl: urls[0] || null }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    </details>
                     {!v.variantId && variants.length > 1 && (
                       <button
                         type="button"
-                        className="text-button"
+                        className="text-button danger"
+                        aria-label={'Xóa biến thể ' + (n + 1)}
                         onClick={() => setVariants((all) => all.filter((_, i) => i !== n))}
                       >
-                        ×
+                        Xóa biến thể
                       </button>
                     )}
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() =>
-            setVariants((v) => [...v, { size: '', color: '', stockQuantity: 0, sku: '' }])
-          }
-        >
-          + Thêm biến thể
-        </button>
+            </div>
+          </section>
+        </fieldset>
+      </div>
+      <div className="product-form-footer">
         <ErrorMessage error={save.error || categories.error} />
         <div className="product-form-actions">
+          <Button type="button" className="outline" disabled={save.isPending} onClick={onCancel}>
+            Hủy
+          </Button>
           <Button disabled={save.isPending || uploads > 0}>
             {uploads > 0 ? 'Đang tải ảnh…' : save.isPending ? 'Đang lưu…' : 'Lưu sản phẩm'}
           </Button>
         </div>
-      </fieldset>
+      </div>
     </form>
   );
 }

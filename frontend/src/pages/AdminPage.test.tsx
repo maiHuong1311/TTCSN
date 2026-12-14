@@ -30,18 +30,21 @@ it('saves uploaded gallery and color photos without asking for image links', asy
   const user = userEvent.setup();
   await user.click(screen.getByRole('tab', { name: 'Sản phẩm' }));
   await user.click(screen.getByRole('button', { name: '+ Thêm sản phẩm' }));
+  expect(screen.queryByLabelText('Đối tượng')).not.toBeInTheDocument();
   await user.type(screen.getByLabelText('Tên sản phẩm'), 'Áo mới');
   await user.selectOptions(screen.getByLabelText('Danh mục'), '1');
   await user.type(screen.getByLabelText('Giá gốc (VNĐ)'), '150000');
+  await user.type(screen.getByLabelText('Màu sắc 1'), 'Đen');
   await user.type(screen.getByLabelText('SKU 1'), 'UPLOAD-TEST');
   const file = new File(['png'], 'photo.png', { type: 'image/png' });
-  await user.upload(screen.getByLabelText('Ảnh sản phẩm'), file);
+  await user.upload(screen.getByLabelText('Ảnh sản phẩm', { selector: 'input' }), file);
   await screen.findByAltText('Ảnh sản phẩm 1');
+  await user.click(screen.getByText('Thêm ảnh theo màu'));
   await user.upload(screen.getByLabelText('Ảnh biến thể 1'), file);
   await screen.findByAltText('Ảnh biến thể 1 1');
   expect(screen.queryByPlaceholderText(/https:/)).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Lưu sản phẩm' }));
   await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
-    images: [imageUrl], variants: [expect.objectContaining({ imageUrl, size: '' })],
+    gender: 'Female', images: [imageUrl], variants: [expect.objectContaining({ imageUrl, size: '' })],
   }), undefined));
 });
