@@ -44,10 +44,11 @@ class FashionAIServiceTest {
       new com.fasterxml.jackson.databind.ObjectMapper());
     var advisor = new FashionAIService(provider, catalog, orders, store, realGuide);
     var result = advisor.chat(1L, GeminiFashionAIClientTest.request(
-      "Cao 1m60, nặng 50 kg thì mặc size nào?", true));
+      "Tôi nặng 54kg, cao 1m65 thì mua váy size gì?", true));
 
     assertEquals("M", result.suggestedSize());
-    assertTrue(result.answer().contains("160 cm"));
+    assertEquals("Với chiều cao 165 cm và cân nặng 54 kg, mình gợi ý bạn thử size M. " +
+      "Bạn gửi tên mẫu đang xem để mình đối chiếu bảng size của mẫu đó nhé.", result.answer());
     verifyNoInteractions(provider, orders);
   }
 

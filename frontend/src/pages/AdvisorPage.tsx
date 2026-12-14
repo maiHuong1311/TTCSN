@@ -208,7 +208,7 @@ function AdvisorConversation({ params, onEnd }: { params: URLSearchParams; onEnd
                       {reply.orderLookup ? "Xem chi tiết đơn hàng" : "Xem đơn hàng của tôi"}
                     </Link>
                   )}
-                  {reply.suggestedSize && (
+                  {reply.suggestedSize && !reply.sizeAdvice && (
                     <p>
                       Kích cỡ tham khảo: <strong>{reply.suggestedSize}</strong>.
                     </p>

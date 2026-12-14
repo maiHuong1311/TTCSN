@@ -33,7 +33,7 @@ public class SizeGuideService {
     public record HeightWeightBand(BigDecimal minHeight, BigDecimal maxHeight,
                                   BigDecimal minWeight, List<BigDecimal> maxWeights) {}
 
-    public record HeightWeightGuide(String note, List<String> sizes,
+    public record HeightWeightGuide(List<String> sizes,
                                     List<HeightWeightBand> bands) {}
 
     private final List<Chart> charts;
@@ -58,9 +58,13 @@ public class SizeGuideService {
         Chart chart = find(code).orElse(null);
         if (code != null && chart == null) return new Advice(code, null, null,
             "Bảng size không tồn tại. Vui lòng chọn lại bảng size.");
-        String name = chart == null ? "Ước lượng chiều cao/cân nặng" : chart.name();
-        if (height == null || weight == null) return new Advice(code, name, null,
-            "Vui lòng cung cấp đủ chiều cao (cm) và cân nặng (kg), ví dụ: 160 cm, 50 kg.");
+        String name = chart == null ? "Chọn size theo chiều cao và cân nặng" : chart.name();
+        if (height == null || weight == null) {
+            String missing = height == null && weight == null ? "chiều cao và cân nặng"
+                : height == null ? "chiều cao" : "cân nặng";
+            return new Advice(code, name, null, "Bạn cho mình biết thêm " + missing +
+                " để chọn size phù hợp nhé.");
+        }
         var band = heightWeightGuide.bands().stream()
             .filter(b -> height.compareTo(b.minHeight()) >= 0 && height.compareTo(b.maxHeight()) < 0)
             .findFirst().orElse(null);
@@ -69,15 +73,19 @@ public class SizeGuideService {
                 if (weight.compareTo(band.maxWeights().get(i)) > 0) continue;
                 String size = heightWeightGuide.sizes().get(i);
                 if (stockSizes != null && stockSizes.stream().noneMatch(size::equalsIgnoreCase))
-                    return new Advice(code, name, null, "Size ước lượng là " + size +
-                        ", nhưng size này hiện không còn hàng ở sản phẩm đã chọn. Hãy chọn sản phẩm khác hoặc bổ sung số đo để kiểm tra.");
-                return new Advice(code, name, size, "Với chiều cao " + height.toPlainString() +
-                    " cm và cân nặng " + weight.toPlainString() + " kg, size ước lượng là " + size +
-                    ". " + heightWeightGuide.note() + " Bổ sung số đo ngực, eo, vòng ba hoặc vai theo bảng sản phẩm để kiểm tra độ vừa vặn.");
+                    return new Advice(code, name, null, "Mình gợi ý size " + size +
+                        " cho bạn. Mẫu này hiện hết size đó. Bạn muốn mình gợi ý mẫu tương tự không?");
+                String nextStep = chart == null
+                    ? "Bạn gửi tên mẫu đang xem để mình đối chiếu bảng size của mẫu đó nhé."
+                    : "Bạn gửi thêm " + measurementList(chart.measurements().stream()
+                        .map(SizeGuideService::label).toList()) + " để mình kiểm tra theo bảng size nhé.";
+                return new Advice(code, name, size, "Với chiều cao " + height.stripTrailingZeros().toPlainString() +
+                    " cm và cân nặng " + weight.stripTrailingZeros().toPlainString() +
+                    " kg, mình gợi ý bạn thử size " + size + ". " + nextStep);
             }
         }
         return new Advice(code, name, null,
-            "Chiều cao/cân nặng nằm ngoài phạm vi bảng ước lượng. Vui lòng chọn bảng size và nhập số đo chi tiết hoặc liên hệ cửa hàng.");
+            "Bạn cho mình biết mẫu đang xem và số đo vòng ngực, eo, vòng ba nhé. Mình sẽ đối chiếu với bảng size của mẫu đó.");
     }
 
     public List<Chart> charts() {
@@ -113,9 +121,7 @@ public class SizeGuideService {
             code,
             chart.name(),
             null,
-            "Vui lòng bổ sung " +
-                String.join(", ", missing) +
-                " để đối chiếu bảng size. Chiều cao và cân nặng không thay thế các số đo này."
+            "Bạn gửi thêm " + measurementList(missing) + " để mình đối chiếu bảng size nhé."
         );
         int chosen = 0;
         for (String m : chart.measurements()) {
@@ -153,9 +159,8 @@ public class SizeGuideService {
             code,
             chart.name(),
             null,
-            "Theo số đo, size tham khảo là " +
-                row.size() +
-                ", nhưng size này hiện không còn hàng ở sản phẩm đã chọn. Không tự thay bằng size khác."
+            "Theo số đo của bạn, mình gợi ý size " + row.size() +
+                ". Mẫu này hiện hết size đó. Bạn muốn mình gợi ý mẫu tương tự không?"
         );
         boolean mixed = chart
             .measurements()
@@ -167,16 +172,17 @@ public class SizeGuideService {
             code,
             chart.name(),
             row.size(),
-            "Đối chiếu bảng " +
-                chart.name() +
-                ": gợi ý size " +
-                row.size() +
-                ". " +
+            "Theo bảng size " + chart.name() + ", mình gợi ý bạn chọn size " + row.size() + "." +
                 (mixed
-                    ? "Các số đo thuộc nhiều cỡ; chọn theo số đo lớn hơn nên một số vị trí có thể rộng. "
-                    : "") +
-                "Độ vừa vặn còn tùy phom và chất liệu; đây là gợi ý tham khảo."
+                    ? " Mình chọn theo số đo lớn hơn để bạn mặc thoải mái. Một vài chỗ có thể rộng hơn một chút."
+                    : "")
         );
+    }
+
+    private static String measurementList(List<String> measurements) {
+        int last = measurements.size() - 1;
+        if (last == 0) return measurements.get(0);
+        return String.join(", ", measurements.subList(0, last)) + " và " + measurements.get(last);
     }
 
     public static String label(String key) {

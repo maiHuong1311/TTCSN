@@ -51,6 +51,7 @@ it('sends body measurements with the Vòng ba label and requires opt-in for Gemi
       mode: 'Bảng size cửa hàng',
       answer: 'Gợi ý size M.',
       suggestedSize: 'M',
+      sizeAdvice: { chartCode: 'SIZE_QUAN_NU', chartName: 'Quần nữ', size: 'M', explanation: 'Gợi ý size M.' },
       products: [],
     });
   mount(<AdvisorPage />, '/advisor?sizeChartCode=SIZE_QUAN_NU');
@@ -72,6 +73,7 @@ it('sends body measurements with the Vòng ba label and requires opt-in for Gemi
     ),
   );
   expect(await screen.findByText('Gợi ý size M.')).toBeInTheDocument();
+  expect(screen.queryByText(/Kích cỡ tham khảo/)).not.toBeInTheDocument();
 });
 it('shows the order and purchased product photo without repeating the question', async () => {
   const chat = vi.spyOn(ai, 'createChat').mockResolvedValue({
