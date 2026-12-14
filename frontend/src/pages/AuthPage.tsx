@@ -58,7 +58,7 @@ export function AuthPage() {
     },
   });
   return (
-    <div className="auth-layout">
+    <div className={signup ? 'auth-layout auth-layout--signup' : 'auth-layout'}>
       <div className="auth-art">
         <img src="/assets/photos/product-1.jpg" alt="Tủ đồ tinh tế cho mỗi ngày" />
       </div>
@@ -92,10 +92,10 @@ export function AuthPage() {
                   name="phoneNumber"
                   type="tel"
                   autoComplete="tel"
+                  placeholder="Ví dụ: 0912345678"
                   pattern={vietnamPhonePattern}
                   required
                 />
-                <small>Ví dụ: 0912345678 hoặc +84912345678</small>
               </label>
             </>
           )}
@@ -135,7 +135,7 @@ export function AuthPage() {
                       : 'Gửi mã xác minh email'}
               </Button>
               <ErrorMessage error={emailMutation.error} />
-              {sentEmail === email.trim().toLowerCase() && (
+              {sentEmail && sentEmail === email.trim().toLowerCase() && (
                 <p role="status">
                   Mã đã gửi đến {sentEmail}. Có hiệu lực 10 phút. Vui lòng kiểm tra cả thư rác.
                 </p>
@@ -155,7 +155,7 @@ export function AuthPage() {
               </label>
             </div>
           )}
-          <label>
+          <label className="auth-password">
             Mật khẩu
             <input
               name="password"
