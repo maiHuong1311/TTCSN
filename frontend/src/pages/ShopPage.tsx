@@ -193,18 +193,20 @@ function PriceAndBrandFilters({
         Giá đến (VNĐ)
         <input name="maxPrice" type="number" min={0} step={1} defaultValue={current.maxPrice} />
       </label>
-      <Button type="submit" className="outline">
-        Áp dụng bộ lọc
-      </Button>
-      {(current.brand || current.minPrice || current.maxPrice) && (
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => apply({ brand: '', minPrice: '', maxPrice: '' })}
-        >
-          Bỏ lọc giá và thương hiệu
-        </button>
-      )}
+      <div className="catalog-filter-actions">
+        <Button type="submit" className="outline">
+          Áp dụng bộ lọc
+        </Button>
+        {(current.brand || current.minPrice || current.maxPrice) && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => apply({ brand: '', minPrice: '', maxPrice: '' })}
+          >
+            Bỏ lọc giá và thương hiệu
+          </button>
+        )}
+      </div>
       {error && <p role="alert">{error}</p>}
     </form>
   );
