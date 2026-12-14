@@ -175,6 +175,17 @@ public class CatalogService {
         return response(p);
     }
 
+    public String variantPhoto(ProductVariant variant) {
+        if (variant.imageUrl != null && !variant.imageUrl.isBlank()) return variant.imageUrl;
+        var photos = images.findByProductId(variant.productId);
+        return photos.stream()
+            .filter(photo -> Boolean.TRUE.equals(photo.isPrimary))
+            .findFirst()
+            .or(() -> photos.stream().findFirst())
+            .map(photo -> photo.imageUrl)
+            .orElse(null);
+    }
+
     public ProductResponse snapshot(Long id) {
         return response(product(id));
     }

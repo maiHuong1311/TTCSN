@@ -4,15 +4,16 @@ import { useOrders, useOrder, shopKeys } from '../hooks/useShop';
 import { cancelOrder } from '../api/shop';
 import { ErrorMessage, Loading, Empty } from '../components/ui/Feedback';
 import { OrderDetails } from '../components/orders/OrderDetails';
+import { OrderItemSummary } from '../components/orders/OrderItemSummary';
+import { OrderReviews, orderReviewsId } from '../components/orders/OrderReviews';
 import { DemoPaymentQr } from '../components/orders/DemoPaymentQr';
 import { Badge } from '../components/ui/Badge';
 import { money, date } from '../lib/format';
 export function OrdersPage() {
   const q = useOrders();
   return (
-    <section className="section">
-      <div className="eyebrow">TỪ CỬA HÀNG ĐẾN TAY BẠN</div>
-      <h1>Đơn hàng của bạn.</h1>
+    <section className="section customer-orders">
+      <h1>Đơn hàng của bạn</h1>
       {q.isPending ? (
         <Loading />
       ) : q.isError ? (
@@ -26,16 +27,38 @@ export function OrdersPage() {
       ) : (
         <div className="order-list">
           {q.data.map((o) => (
-            <Link to={'/orders/' + o.orderId} key={o.orderId} className="panel order-card">
-              <div>
-                <h3>Đơn hàng #{o.orderId}</h3>
-                <small>{date(o.createdAt)}</small>
-                <p>{o.items.map((i) => i.productName).join(', ')}</p>
+            <article key={o.orderId} className="order-history-card">
+              <div className="order-history-header">
+                <div>
+                  <h2>Đơn hàng #{o.orderId}</h2>
+                  <small>{date(o.createdAt)}</small>
+                </div>
+                <Badge>{o.orderStatus}</Badge>
               </div>
-              <Badge>{o.orderStatus}</Badge>
-              <strong>{money(o.totalAmount)}</strong>
-              <span>Xem đơn hàng ↗</span>
-            </Link>
+              <ul className="order-history-items">
+                {o.items.map((item) => (
+                  <li key={item.orderItemId}>
+                    <OrderItemSummary item={item} />
+                  </li>
+                ))}
+              </ul>
+              <div className="order-history-footer">
+                <div className="order-history-total">
+                  <small>Tổng tiền</small>
+                  <strong>{money(o.totalAmount)}</strong>
+                </div>
+                <div className="order-history-actions">
+                  <Link to={'/orders/' + o.orderId} className="button outline">
+                    Xem đơn hàng
+                  </Link>
+                  {o.orderStatus === 'Delivered' && o.items.length > 0 && (
+                    <Link to={'/orders/' + o.orderId + '#' + orderReviewsId} className="button">
+                      Đánh giá
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </article>
           ))}
         </div>
       )}
@@ -51,7 +74,7 @@ export function OrderPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: shopKeys.orders() }),
   });
   return (
-    <section className="section narrow">
+    <section className="section narrow customer-order">
       <Link className="text-button" to="/orders">
         ← Danh sách đơn hàng
       </Link>
@@ -66,6 +89,11 @@ export function OrderPage() {
             ['Pending', 'Failed'].includes(q.data.payment.paymentStatus) &&
             ['Pending', 'Confirmed'].includes(q.data.orderStatus) && <DemoPaymentQr orderId={id} />}
           <div className="row no-print">
+            {q.data.orderStatus === 'Delivered' && q.data.items.length > 0 && (
+              <Link className="button" to={'#' + orderReviewsId}>
+                Đánh giá sản phẩm
+              </Link>
+            )}
             <button className="button outline" onClick={() => window.print()}>
               In hóa đơn
             </button>
@@ -87,6 +115,9 @@ export function OrderPage() {
             )}
           </div>
           <ErrorMessage error={cancel.error} />
+          {q.data.orderStatus === 'Delivered' && q.data.items.length > 0 && (
+            <OrderReviews key={id} items={q.data.items} />
+          )}
         </>
       )}
     </section>

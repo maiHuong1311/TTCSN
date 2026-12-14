@@ -11,6 +11,8 @@ import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -69,6 +71,28 @@ public class ImageService {
         } catch (IOException ex) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể lưu ảnh. Vui lòng thử lại.");
         }
+    }
+
+    public ImageResponse uploadForTransaction(MultipartFile file) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("An active transaction is required for the upload");
+        }
+        var uploaded = upload(file);
+        Path target = directory.resolve(uploaded.imageUrl().substring("/api/images/".length()));
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    try {
+                        Files.deleteIfExists(target);
+                    } catch (IOException ex) {
+                        org.slf4j.LoggerFactory.getLogger(ImageService.class)
+                            .warn("Could not delete a rolled back image: {}", target.getFileName(), ex);
+                    }
+                }
+            }
+        });
+        return uploaded;
     }
 
     public Resource read(String filename) {

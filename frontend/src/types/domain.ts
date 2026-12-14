@@ -184,16 +184,7 @@ export interface Order {
   orderStatus: string;
   note: string;
   createdAt: string;
-  items: {
-    orderItemId: number;
-    variantId: number;
-    productId: number;
-    productName: string;
-    size: string;
-    color: string;
-    quantity: number;
-    unitPrice: number;
-  }[];
+  items: OrderItem[];
   payment: {
     paymentId: number;
     paymentMethod: string;
@@ -203,6 +194,19 @@ export interface Order {
     paidAt: string | null;
   };
 }
+export interface OrderItem {
+  orderItemId: number;
+  variantId: number;
+  productId: number;
+  productName: string;
+  size: string;
+  color: string;
+  quantity: number;
+  unitPrice: number;
+  imageUrl?: string | null;
+  productAvailable?: boolean;
+}
+
 export interface CouponRequest {
   couponCode: string;
   discountType: string;
@@ -218,9 +222,10 @@ export interface Coupon extends CouponRequest {
 export interface ReviewRequest {
   rating: number;
   comment: string;
-  imageUrl: string | null;
+  image?: File;
 }
-export interface Review extends ReviewRequest {
+export interface Review extends Omit<ReviewRequest, 'image'> {
+  imageUrl: string | null;
   reviewId: number;
   userId: number;
   fullName: string;

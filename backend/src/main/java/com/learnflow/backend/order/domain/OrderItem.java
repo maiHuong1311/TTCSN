@@ -2,7 +2,6 @@ package com.learnflow.backend.order.domain;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
-import java.time.Instant;
 
 @Entity
 @Table(name = "order_item")
@@ -24,6 +23,9 @@ public class OrderItem {
 
     @Column(name = "unit_price", precision = 12, scale = 2)
     public BigDecimal unitPrice;
+
+    @Column(name = "image_url", length = 500)
+    public String imageUrl;
 
     public OrderItem() {}
 }

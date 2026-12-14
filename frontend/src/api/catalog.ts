@@ -27,7 +27,12 @@ export const deleteInteractions = () => request<void>('/interactions', { method:
 export const fetchReviews = (id: number) => request<Review[]>(`/products/${id}/reviews`);
 export const fetchReviewEligibility = (id: number) =>
   request<ReviewEligibility>(`/products/${id}/reviews/eligibility`);
-export const createReview = (id: number, r: ReviewRequest) =>
-  request<Review>(`/products/${id}/reviews`, { method: 'POST', body: body(r) });
+export function createReview(id: number, review: ReviewRequest) {
+  const data = new FormData();
+  data.append('rating', String(review.rating));
+  data.append('comment', review.comment);
+  if (review.image) data.append('image', review.image);
+  return request<Review>(`/products/${id}/reviews`, { method: 'POST', body: data });
+}
 
 export const trackSearch = (query: string) => request<void>('/search-events', { method: 'POST', body: body({query, consent: true}) });

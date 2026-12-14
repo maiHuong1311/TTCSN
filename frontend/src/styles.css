@@ -1274,33 +1274,6 @@ footer strong {
   flex-direction: column;
   gap: 15px;
 }
-.order-card {
-  display: flex;
-  align-items: center;
-  gap: 25px;
-}
-.order-card > div {
-  flex: 1;
-}
-.order-card h3 {
-  margin-bottom: 5px;
-}
-.order-card p {
-  margin: 10px 0 0;
-  font-size: 11px;
-  color: var(--muted);
-}
-.order-card small {
-  font-size: 10px;
-  color: var(--muted);
-}
-.order-card > strong {
-  font-size: 15px;
-  font-weight: 500;
-}
-.order-card > span:last-child {
-  font-size: 11px;
-}
 .order-details {
   margin: 35px 0;
 }
@@ -1870,17 +1843,6 @@ td .text-button {
   .account-layout h2 {
     font-size: 25px;
   }
-  .order-card {
-    padding: 25px;
-    flex-wrap: wrap;
-    gap: 15px;
-  }
-  .order-card > div {
-    flex: 1 1 60%;
-  }
-  .order-card > strong {
-    margin-left: auto;
-  }
   .advisor-page {
     grid-template-columns: 1fr 1.1fr;
   }
@@ -2290,20 +2252,6 @@ td .text-button {
   }
   .form-grid {
     gap: 0 14px;
-  }
-  .order-card {
-    gap: 15px;
-    padding: 22px;
-  }
-  .order-card > div {
-    flex-basis: 70%;
-  }
-  .order-card > strong {
-    margin-left: 0;
-    font-size: 14px;
-  }
-  .order-card > span:last-child {
-    margin-left: auto;
   }
   .order-progress {
     gap: 6px;

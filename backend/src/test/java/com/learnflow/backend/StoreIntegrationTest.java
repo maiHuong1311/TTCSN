@@ -465,6 +465,32 @@ class StoreIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void deliveredBuyerCanAttachAnActualImageToAReview() throws Exception {
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(
+            new java.awt.image.BufferedImage(10, 8, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes
+        );
+        var photo = new org.springframework.mock.web.MockMultipartFile("image", "photo.png", "image/png", bytes.toByteArray());
+        var requestPath = "/api/products/1/reviews";
+        long id = order("COD", "").get("orderId").asLong();
+        mvc.perform(multipart(requestPath).file(photo).param("rating", "5").param("comment", "Ảnh thật")
+            .header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
+        for (String step : List.of("Confirmed", "Shipping", "Delivered")) transition(id, step, 200);
+
+        var fake = new org.springframework.mock.web.MockMultipartFile("image", "fake.png", "image/png", new byte[]{1, 2, 3});
+        mvc.perform(multipart(requestPath).file(fake).param("rating", "5").param("comment", "Ảnh lỗi")
+            .header("Authorization", "Bearer " + token)).andExpect(status().isBadRequest());
+
+        var result = mvc.perform(multipart(requestPath).file(photo).param("rating", "5").param("comment", "Ảnh thật")
+            .header("Authorization", "Bearer " + token)).andExpect(status().isOk()).andReturn();
+        String url = json(result.getResponse().getContentAsString()).get("imageUrl").asText();
+        assertTrue(url.startsWith("/api/images/"));
+        mvc.perform(get(url)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+        mvc.perform(multipart(requestPath).file(photo).param("rating", "4").param("comment", "Lần hai")
+            .header("Authorization", "Bearer " + token)).andExpect(status().isConflict());
+    }
+
+    @Test
     void cancelledPurchaseCannotBeReviewed() throws Exception {
         long id = order("COD", "").get("orderId").asLong();
         postJson("/api/orders/" + id + "/cancel", Map.of(), token, 200);
@@ -630,5 +656,13 @@ class StoreIntegrationTest extends AbstractIntegrationTest {
         );
         assertEquals(pink.get("imageUrl").asText(), cart.get("items").get(0).get("imageUrl").asText());
         assertEquals("Hồng đỗ", cart.get("items").get(0).get("color").asText());
+        var order = postJson("/api/orders", Map.of("addressId", address(), "paymentMethod", "COD"), token, 200);
+        String photo = pink.get("imageUrl").asText();
+        long id = order.get("orderId").asLong();
+        assertEquals(photo, order.get("items").get(0).get("imageUrl").asText());
+        mvc.perform(get("/api/orders").header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].items[0].imageUrl").value(photo));
+        mvc.perform(get("/api/orders/{id}", id).header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].imageUrl").value(photo));
     }
 }

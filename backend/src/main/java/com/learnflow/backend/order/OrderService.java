@@ -108,6 +108,7 @@ public class OrderService {
             i.orderId = o.id;
             i.variantId = variant.id;
             i.quantity = line.quantity;
+            i.imageUrl = catalog.variantPhoto(variant);
             i.unitPrice = product.salePrice == null ? product.price : product.salePrice;
             items.save(i);
             if (r.trackingConsent()) catalog.trackEvent(u, product.id, "Purchase");
@@ -284,7 +285,9 @@ public class OrderService {
                         v.size,
                         v.color,
                         i.quantity,
-                        i.unitPrice
+                        i.unitPrice,
+                        i.imageUrl == null ? catalog.variantPhoto(v) : i.imageUrl,
+                        "Active".equals(product.status)
                     );
                 })
                 .toList(),

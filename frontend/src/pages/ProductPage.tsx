@@ -7,24 +7,23 @@ import {
   useProduct,
   useRecommendations,
   useReviews,
-  useReviewEligibility,
 } from '../hooks/useCatalog';
 import { shopKeys } from '../hooks/useShop';
 import { addCartItem } from '../api/shop';
-import { createReview, trackView } from '../api/catalog';
+import { trackView } from '../api/catalog';
 import { useUIStore } from '../stores/uiStore';
 import { ProductCard } from '../components/catalog/ProductCard';
+import { ReviewPanel } from '../components/catalog/ReviewPanel';
 import { ErrorMessage, Loading } from '../components/ui/Feedback';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { money, date, form, str } from '../lib/format';
+import { money, date } from '../lib/format';
 import { productImageUrl } from '../lib/images';
 export function ProductPage() {
   const id = Number(useParams().id);
   const [search] = useSearchParams();
   const q = useProduct(id);
   const reviews = useReviews(id);
-  const eligibility = useReviewEligibility(id);
   const similar = useRecommendations(id);
   const match = useRecommendations(id, true);
   const [variantId, setVariant] = useState<number>();
@@ -48,24 +47,6 @@ export function ProductPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: shopKeys.cart() });
       notify('Đã thêm sản phẩm vào giỏ hàng.');
-    },
-  });
-  const review = useMutation({
-    mutationFn: (f: FormData) =>
-      createReview(id, {
-        rating: Number(f.get('rating')),
-        comment: str(f, 'comment'),
-        imageUrl: str(f, 'imageUrl') || null,
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: catalogKeys.reviews(id) });
-      qc.setQueryData(catalogKeys.reviewEligibility(id), {
-        canReview: false,
-        deliveredPurchase: true,
-        alreadyReviewed: true,
-      });
-      qc.invalidateQueries({ queryKey: catalogKeys.reviewEligibility(id) });
-      notify('Cảm ơn bạn đã chia sẻ đánh giá.');
     },
   });
   if (q.isPending) return <Loading />;
@@ -253,61 +234,7 @@ export function ProductPage() {
             <p className="subtle">Chưa có đánh giá. Hãy là người đầu tiên chia sẻ cảm nhận.</p>
           )}
         </div>
-        {eligibility.isPending ? (
-          <div className="panel">
-            <Loading />
-          </div>
-        ) : eligibility.isError ? (
-          <div className="panel">
-            <ErrorMessage error={eligibility.error} />
-            <button className="text-button" onClick={() => eligibility.refetch()}>
-              Kiểm tra lại quyền đánh giá
-            </button>
-          </div>
-        ) : !eligibility.data?.canReview ? (
-          <div className="panel">
-            <h3>Đánh giá sản phẩm</h3>
-            <p className="subtle">
-              {eligibility.data?.alreadyReviewed
-                ? 'Bạn đã đánh giá sản phẩm này. Cảm ơn bạn đã chia sẻ trải nghiệm.'
-                : 'Bạn chỉ có thể đánh giá sản phẩm đã mua sau khi đơn hàng được giao thành công.'}
-            </p>
-            {!eligibility.data?.alreadyReviewed && (
-              <Link className="text-button" to="/orders">
-                Theo dõi đơn hàng →
-              </Link>
-            )}
-          </div>
-        ) : (
-          <form className="panel" onSubmit={(e) => review.mutate(form(e))}>
-            <h3>Bạn cảm thấy thế nào?</h3>
-            <p className="subtle">
-              Bạn có thể đánh giá sản phẩm sau khi đơn hàng được giao thành công.
-            </p>
-            <label>
-              Điểm đánh giá
-              <select name="rating" defaultValue="5">
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <option key={n} value={n}>
-                    {n} sao
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Nội dung đánh giá
-              <textarea name="comment" required maxLength={5000} />
-            </label>
-            <label>
-              Liên kết ảnh (không bắt buộc)
-              <input name="imageUrl" type="url" placeholder="https://…" maxLength={500} />
-            </label>
-            <ErrorMessage error={review.error} />
-            <Button disabled={review.isPending}>
-              {review.isPending ? 'Đang lưu…' : 'Gửi đánh giá'}
-            </Button>
-          </form>
-        )}
+        <ReviewPanel key={id} productId={id} />
       </div>
       {[
         [similar, 'Thêm lựa chọn cùng phong cách.', 'SẢN PHẨM TƯƠNG TỰ'],

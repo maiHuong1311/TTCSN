@@ -1,8 +1,8 @@
 import { display } from '../../lib/labels';
-import { Link } from 'react-router-dom';
 import type { Order } from '../../types/domain';
 import { money, date } from '../../lib/format';
 import { Badge } from '../ui/Badge';
+import { OrderItemSummary } from './OrderItemSummary';
 export function OrderDetails({
   order: o,
   productLinks = true,
@@ -65,23 +65,10 @@ export function OrderDetails({
             )}
         </div>
       </div>
+      <h3 className="order-items-heading">Sản phẩm đã mua</h3>
       {o.items.map((i) => (
         <div className="order-line" key={i.orderItemId}>
-          {productLinks ? (
-            <Link to={'/products/' + i.productId}>
-              <strong>{i.productName}</strong>
-              <small>
-                {i.size} / {display(i.color)} × {i.quantity}
-              </small>
-            </Link>
-          ) : (
-            <div>
-              <strong>{i.productName}</strong>
-              <small>
-                {i.size} / {display(i.color)} × {i.quantity}
-              </small>
-            </div>
-          )}
+          <OrderItemSummary item={i} productLinks={productLinks} />
           <span>{money(i.unitPrice * i.quantity)}</span>
         </div>
       ))}
@@ -90,10 +77,12 @@ export function OrderDetails({
           <span>Phí vận chuyển</span>
           <span>{money(o.shippingFee)}</span>
         </div>
-        <div className="summary-row">
-          <span>Giảm giá</span>
-          <span>−{money(o.discountAmount)}</span>
-        </div>
+        {o.discountAmount > 0 && (
+          <div className="summary-row">
+            <span>Giảm giá</span>
+            <span>−{money(o.discountAmount)}</span>
+          </div>
+        )}
         <div className="summary-row total">
           <strong>Tổng tiền thanh toán</strong>
           <strong>{money(o.totalAmount)}</strong>

@@ -110,7 +110,7 @@ it('allows the delivered buyer to submit a review', async () => {
   await user.type(screen.getByLabelText('Nội dung đánh giá'), 'Sản phẩm đẹp');
   await user.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
   await waitFor(() =>
-    expect(create).toHaveBeenCalledWith(1, { rating: 5, comment: 'Sản phẩm đẹp', imageUrl: null }),
+    expect(create).toHaveBeenCalledWith(1, { rating: 5, comment: 'Sản phẩm đẹp', image: undefined }),
   );
 });
 

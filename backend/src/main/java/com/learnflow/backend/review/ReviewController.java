@@ -4,6 +4,7 @@ import com.learnflow.backend.review.dto.*;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.security.core.Authentication;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,13 +22,22 @@ public class ReviewController {
         return s.list(productId);
     }
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ReviewResponse create(
         Authentication a,
         @PathVariable Long productId,
         @Valid @RequestBody ReviewRequest r
     ) {
         return s.create((Long) a.getPrincipal(), productId, r);
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ReviewResponse createWithPhoto(
+        Authentication a,
+        @PathVariable Long productId,
+        @Valid @ModelAttribute ReviewUploadRequest request
+    ) {
+        return s.createWithPhoto((Long) a.getPrincipal(), productId, request);
     }
 
     @GetMapping("/eligibility")

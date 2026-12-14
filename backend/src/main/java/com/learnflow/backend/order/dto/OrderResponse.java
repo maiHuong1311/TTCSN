@@ -27,7 +27,9 @@ public record OrderResponse(
         String size,
         String color,
         int quantity,
-        BigDecimal unitPrice
+        BigDecimal unitPrice,
+        String imageUrl,
+        boolean productAvailable
     ) {}
 
     public record PaymentResponse(

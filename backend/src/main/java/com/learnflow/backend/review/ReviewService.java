@@ -3,6 +3,7 @@ package com.learnflow.backend.review;
 import com.learnflow.backend.auth.AuthService;
 import com.learnflow.backend.common.web.ApiException;
 import com.learnflow.backend.order.OrderService;
+import com.learnflow.backend.media.ImageService;
 import com.learnflow.backend.review.domain.Review;
 import com.learnflow.backend.review.dto.*;
 import java.time.Clock;
@@ -19,12 +20,14 @@ public class ReviewService {
     private final OrderService orders;
     private final AuthService users;
     private final Clock clock;
+    private final ImageService images;
 
-    public ReviewService(ReviewRepository r, OrderService o, AuthService u, Clock c) {
+    public ReviewService(ReviewRepository r, OrderService o, AuthService u, Clock c, ImageService images) {
         repository = r;
         orders = o;
         users = u;
         clock = c;
+        this.images = images;
     }
 
     public List<ReviewResponse> list(Long p) {
@@ -32,6 +35,18 @@ public class ReviewService {
     }
 
     public ReviewResponse create(Long u, Long p, ReviewRequest r) {
+        requireEligible(u, p);
+        return save(u, p, r.rating(), r.comment(), r.imageUrl());
+    }
+
+    public ReviewResponse createWithPhoto(Long u, Long p, ReviewUploadRequest r) {
+        requireEligible(u, p);
+        var file = r.image();
+        String imageUrl = file == null || file.isEmpty() ? null : images.uploadForTransaction(file).imageUrl();
+        return save(u, p, r.rating(), r.comment(), imageUrl);
+    }
+
+    private void requireEligible(Long u, Long p) {
         if (!orders.purchased(u, p)) throw new ApiException(
             HttpStatus.FORBIDDEN,
             "Bạn chỉ có thể đánh giá sản phẩm đã mua sau khi đơn hàng được giao thành công."
@@ -40,12 +55,15 @@ public class ReviewService {
             HttpStatus.CONFLICT,
             "Bạn đã đánh giá sản phẩm này."
         );
+    }
+
+    private ReviewResponse save(Long u, Long p, int rating, String comment, String imageUrl) {
         Review x = new Review();
         x.userId = u;
         x.productId = p;
-        x.rating = r.rating();
-        x.comment = r.comment();
-        x.imageUrl = r.imageUrl();
+        x.rating = rating;
+        x.comment = comment;
+        x.imageUrl = imageUrl;
         x.createdAt = clock.instant();
         return dto(repository.save(x));
     }
