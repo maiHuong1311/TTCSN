@@ -105,6 +105,18 @@ class FashionAIServiceTest {
   }
 
   @Test
+  void ranksLocalSuggestionsUsingEarlierContextAndLatestBudget() {
+    var request = new ChatRequest("Vậy dưới 300 nghìn thì sao?", null, null, null, null,
+      null, null, null, null, null, null, false,
+      List.of(new ChatRequest.Turn("Gợi ý đi làm dưới 500 nghìn", "Thử áo sơ mi."),
+        new ChatRequest.Turn("Cao 1m60", null)));
+    var result = service.chat(8L, request);
+    assertTrue(result.answer().contains("đi làm"));
+    verify(catalog).contextSuggestions("Vậy dưới 300 nghìn thì sao?\nGợi ý đi làm dưới 500 nghìn");
+    verifyNoInteractions(provider, orders);
+  }
+
+  @Test
   void slowGeminiReturnsRankedProductsWithinFourSeconds() {
     var request = GeminiFashionAIClientTest.request("Gợi ý trang phục đi tiệc", true);
     var product = GeminiFashionAIClientTest.product(1, 2, "Active");

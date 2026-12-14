@@ -68,6 +68,7 @@ it('sends body measurements with the Vòng ba label and requires opt-in for Gemi
         allowExternalAi: false,
       }),
       expect.any(Function),
+      expect.any(AbortSignal),
     ),
   );
   expect(await screen.findByText('Gợi ý size M.')).toBeInTheDocument();
@@ -120,6 +121,7 @@ it('shows the order and purchased product photo without repeating the question',
       allowExternalAi: false,
     },
     expect.any(Function),
+    expect.any(AbortSignal),
   );
   expect(screen.getByRole('link', { name: 'Xem chi tiết đơn hàng' })).toHaveAttribute(
     'href',
@@ -127,6 +129,31 @@ it('shows the order and purchased product photo without repeating the question',
   );
   await user.click(screen.getByRole('button', { name: 'Quay lại tư vấn' }));
   expect(screen.getByRole('textbox', { name: 'Bạn cần tư vấn điều gì?' })).toBeVisible();
+});
+it('continues the conversation on Enter and clears it when the user ends it', async () => {
+  const firstReply = 'Bạn có thể phối sơ mi và quần tây.';
+  const chat = vi.spyOn(ai, 'createChat')
+    .mockResolvedValueOnce({ mode: 'Gợi ý local', answer: firstReply, suggestedSize: null, products: [] })
+    .mockResolvedValue({ mode: 'Gợi ý local', answer: 'Thử sơ mi màu be.', suggestedSize: null, products: [] });
+  mount(<AdvisorPage />);
+  const user = userEvent.setup();
+  const composer = () => screen.getByRole('textbox', { name: 'Bạn cần tư vấn điều gì?' });
+
+  await user.type(composer(), 'Tư vấn phối đồ đi làm{Enter}');
+  await screen.findByText(firstReply);
+  expect(composer()).toHaveFocus();
+  await user.type(composer(), 'Vậy có màu be không?{Enter}');
+  await screen.findByText('Thử sơ mi màu be.');
+  expect(chat.mock.calls[1][0].history).toEqual([
+    { question: 'Tư vấn phối đồ đi làm', answer: firstReply },
+  ]);
+  expect(screen.getByText(firstReply)).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Kết thúc cuộc trò chuyện' }));
+  expect(screen.queryByText(firstReply)).not.toBeInTheDocument();
+  await user.type(composer(), 'Tư vấn đi tiệc{Enter}');
+  await waitFor(() => expect(chat).toHaveBeenCalledTimes(3));
+  expect(chat.mock.calls[2][0].history).toBeUndefined();
 });
 it('shows the supplied hip measurement column as Vòng ba in size tables', () => {
   mount(<SizeGuidePage />, '/size-guide');

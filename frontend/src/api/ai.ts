@@ -3,9 +3,10 @@ import { useAuthStore } from '../stores/authStore';
 import { ApiError } from './client';
 import type { ChatRequest, ChatResponse } from '../types/domain';
 export const fetchAiStatus = () => request<{ configured: boolean; mode: string }>('/ai/status');
-export async function createChat(r: ChatRequest, onStatus?: (message: string) => void): Promise<ChatResponse> {
+export async function createChat(r: ChatRequest, onStatus?: (message: string) => void, signal?: AbortSignal): Promise<ChatResponse> {
   const response = await fetch('/api/ai/chat/stream', {
     method: 'POST',
+    signal,
     headers: {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + useAuthStore.getState().token,

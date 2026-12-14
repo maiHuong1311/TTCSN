@@ -74,11 +74,21 @@ public class HttpFashionAIProvider implements FashionAIProvider {
 
   public Selection advise(ChatRequest r, List<ProductResponse> catalog) {
     if (gemini.configured()) return gemini.advise(r, catalog);
+    var context = new StringBuilder(AdvisorText.redactContact(r.message()));
+    // The existing RAG endpoint accepts at most 2,000 characters.
+    for (int i = r.history().size() - 1; i >= 0; i--) {
+      var turn = r.history().get(i);
+      if (!AdvisorText.fashionTurn(turn)) continue;
+      String earlier = "\nLượt trước của khách: " + AdvisorText.redactContact(turn.question()) +
+        "\nTrợ lý: " + AdvisorText.redactContact(turn.answer());
+      if (context.length() + earlier.length() > 2000) break;
+      context.append(earlier);
+    }
     return client
       .post()
       .uri(url + "/fashion/advise")
       .header("Authorization", "Bearer " + key)
-      .body(new ProviderRequest(r.message(), catalog))
+      .body(new ProviderRequest(context.toString(), catalog))
       .retrieve()
       .body(Selection.class);
   }

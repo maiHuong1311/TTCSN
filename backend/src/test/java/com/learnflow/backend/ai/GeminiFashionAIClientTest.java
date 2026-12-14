@@ -132,6 +132,9 @@ class GeminiFashionAIClientTest {
             .path("text")
             .asText()
         );
+        assertEquals("Tôi cần đồ đi làm", context.path("history").get(0).path("question").asText());
+        assertEquals(1, context.path("history").size());
+        assertFalse(body.contains("Đơn hàng #123"));
         assertEquals(1, context.path("catalog").size());
         assertEquals(
           1L,
@@ -166,7 +169,11 @@ class GeminiFashionAIClientTest {
         )
       );
     var result = client.advise(
-      request("Tư vấn áo, alice@example.com, 0912345678", true),
+      new ChatRequest("Tư vấn áo, alice@example.com, 0912345678", null,
+        new BigDecimal("172"), new BigDecimal("62.3"), null, null, null, null, null, null,
+        "Private body shape", true,
+        List.of(new ChatRequest.Turn("Tôi cần đồ đi làm", "Thử áo sơ mi."),
+          new ChatRequest.Turn("Đơn hàng #123", "Địa chỉ giao hàng riêng"))),
       List.of(
         product(1, 2, "Active"),
         product(2, 0, "Active"),

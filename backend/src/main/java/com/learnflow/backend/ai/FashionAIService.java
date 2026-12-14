@@ -102,24 +102,24 @@ public class FashionAIService {
       null,
       List.of()
     );
-    String text = r.message().toLowerCase(Locale.ROOT);
     var messageHeight = AdvisorText.height(normalized);
     var messageWeight = AdvisorText.weight(normalized);
     var height = messageHeight == null ? r.heightCm() : messageHeight;
     var weight = messageWeight == null ? r.weightKg() : messageWeight;
     boolean detailedMeasurements = r.bustCm() != null || r.waistCm() != null ||
       r.hipCm() != null || r.shoulderCm() != null;
-    boolean sizeRequest =
-      java.util.regex.Pattern.compile("(?iu)(?<![\\p{L}])size(?![\\p{L}])")
-        .matcher(text)
-        .find() ||
-      normalized.contains("kich co") || normalized.contains("chon co") ||
+    boolean sizeRequest = AdvisorText.sizeQuestion(normalized) ||
       (!AdvisorText.styling(normalized) && (messageHeight != null || messageWeight != null)) ||
-      (r.sizeChartCode() != null && r.productId() == null) ||
-      r.bustCm() != null ||
-      r.waistCm() != null ||
-      r.hipCm() != null ||
-      r.shoulderCm() != null;
+      (r.sizeChartCode() != null && r.productId() == null) || detailedMeasurements;
+    if (sizeRequest) {
+      for (int i = r.history().size() - 1; i >= 0 && (height == null || weight == null); i--) {
+        var previous = r.history().get(i);
+        if (previous.answer() != null) break;
+        String earlier = AdvisorText.normalize(previous.question());
+        if (height == null) height = AdvisorText.height(earlier);
+        if (weight == null) weight = AdvisorText.weight(earlier);
+      }
+    }
     if (sizeRequest) {
       com.learnflow.backend.catalog.dto.ProductResponse product =
         r.productId() == null ? null : catalog.get(r.productId());
@@ -161,13 +161,20 @@ public class FashionAIService {
         advice
       );
     }
+    // Keep the latest budget first for the catalog parser.
+    var query = new StringBuilder(r.message());
+    for (int i = r.history().size() - 1; i >= 0; i--) {
+      var earlier = r.history().get(i);
+      if (AdvisorText.fashionTurn(earlier)) query.append("\n").append(earlier.question());
+    }
+    String catalogQuery = query.toString();
     if (!r.allowExternalAi() || !provider.configured()) {
-      var suggestions = catalog.contextSuggestions(r.message());
+      var suggestions = catalog.contextSuggestions(catalogQuery);
       return new ChatResponse("Gợi ý theo dữ liệu cửa hàng",
-        AdvisorText.styleAdvice(r.message()) + " " + quickAnswer("", suggestions).strip(),
+        AdvisorText.styleAdvice(catalogQuery) + " " + quickAnswer("", suggestions).strip(),
         null, suggestions);
     }
-    var maximum = catalog.maximumPrice(r.message());
+    var maximum = catalog.maximumPrice(catalogQuery);
     var candidates = catalog
       .availableCatalog()
       .stream()
@@ -179,7 +186,7 @@ public class FashionAIService {
           ) <= 0
       )
       .toList();
-    var quickSuggestions = catalog.contextSuggestions(r.message(), candidates);
+    var quickSuggestions = catalog.contextSuggestions(catalogQuery, candidates);
     try {
       var result = adviseQuickly(r, candidates);
       if (result == null) throw new IllegalStateException();
@@ -252,14 +259,14 @@ public class FashionAIService {
     } catch (AIProviderException ex) {
       return new ChatResponse(
         "Gợi ý local",
-        AdvisorText.styleAdvice(r.message()) + " " + quickAnswer(ex.getMessage(), quickSuggestions),
+        AdvisorText.styleAdvice(catalogQuery) + " " + quickAnswer(ex.getMessage(), quickSuggestions),
         null,
         quickSuggestions
       );
     } catch (Exception ex) {
       return new ChatResponse(
         "Gợi ý local",
-        AdvisorText.styleAdvice(r.message()) + " " + quickAnswer("Đây là gợi ý nhanh theo danh mục cửa hàng.", quickSuggestions),
+        AdvisorText.styleAdvice(catalogQuery) + " " + quickAnswer("Đây là gợi ý nhanh theo danh mục cửa hàng.", quickSuggestions),
         null,
         quickSuggestions
       );

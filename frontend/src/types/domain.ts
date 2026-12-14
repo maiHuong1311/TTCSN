@@ -250,7 +250,9 @@ export interface Behavior {
   productName: string;
   views: number;
 }
+export interface ChatTurn { question: string; answer: string | null }
 export interface ChatRequest {
+  history?: ChatTurn[];
   message: string;
   orderId: number | null;
   heightCm: number | null;

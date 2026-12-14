@@ -3,6 +3,7 @@ package com.learnflow.backend.ai;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.Locale;
+import com.learnflow.backend.ai.dto.ChatRequest.Turn;
 import java.util.regex.Pattern;
 
 /** Local intent and unit parsing; never sends order or body measurements to a model. */
@@ -41,6 +42,22 @@ final class AdvisorText {
     static boolean styling(String text) {
         return text.contains("phoi") || text.contains("phong cach") || text.contains("mac gi") ||
             text.contains("trang phuc") || text.contains("outfit") || text.contains("oversize");
+    }
+
+    static boolean sizeQuestion(String text) {
+        return Pattern.compile("(?<![\\p{L}])size(?![\\p{L}])").matcher(text).find() ||
+            text.contains("kich co") || text.contains("chon co");
+    }
+
+    static boolean fashionTurn(Turn turn) {
+        String question = normalize(turn.question());
+        return turn.answer() != null && !orderQuestion(question) && !sizeQuestion(question) &&
+            !question.contains("so do") && height(question) == null && weight(question) == null;
+    }
+
+    static String redactContact(String text) {
+        return text.replaceAll("[\\w.+-]+@[\\w.-]+\\.[a-zA-Z]{2,}", "[email]")
+            .replaceAll("(?<!\\d)(?:\\+84|0)[\\d .-]{8,13}\\d(?!\\d)", "[điện thoại]");
     }
 
     static String styleAdvice(String message) {
