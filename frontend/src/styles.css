@@ -424,13 +424,10 @@ nav a.active:after {
   aspect-ratio: 4/5;
 }
 .product-image img {
+  display: block;
   height: 100%;
   width: 100%;
-  object-fit: cover;
-  transition: transform 0.4s;
-}
-.product-card:hover img {
-  transform: scale(1.035);
+  object-fit: contain;
 }
 .product-label {
   position: absolute;
@@ -812,9 +809,10 @@ footer strong {
   aspect-ratio: 4/5;
 }
 .detail-image img {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .detail-copy {
   padding: 30px 0;
@@ -1034,7 +1032,7 @@ footer strong {
 .cart-item img {
   width: 105px;
   height: 135px;
-  object-fit: cover;
+  object-fit: contain;
   background: #efeee5;
 }
 .cart-item h3 {
@@ -1156,7 +1154,7 @@ footer strong {
 .summary-item img {
   width: 50px;
   height: 65px;
-  object-fit: cover;
+  object-fit: contain;
 }
 .summary-item strong {
   font-size: 11px;
@@ -1500,7 +1498,7 @@ td small {
 .table-product img {
   width: 45px;
   height: 60px;
-  object-fit: cover;
+  object-fit: contain;
   background: #efeee5;
 }
 .table-product strong {
