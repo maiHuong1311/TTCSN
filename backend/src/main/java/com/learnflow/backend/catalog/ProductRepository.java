@@ -23,6 +23,13 @@ public interface ProductRepository
         """)
     java.util.List<String> findActiveBrands();
 
+    interface NameProjection {
+        Long getId();
+        String getProductName();
+    }
+
+    java.util.List<NameProjection> findByStatusOrderById(String status);
+
     org.springframework.data.domain.Page<Product> findByStatusAndProductNameContainingIgnoreCase(
         String status,
         String q,

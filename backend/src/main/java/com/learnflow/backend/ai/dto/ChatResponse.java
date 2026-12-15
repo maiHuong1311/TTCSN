@@ -11,7 +11,8 @@ public record ChatResponse(
     String suggestedSize,
     List<ProductResponse> products,
     Advice sizeAdvice,
-    OrderLookup orderLookup
+    OrderLookup orderLookup,
+    ChatContext context
 ) {
     public ChatResponse(
         String mode,
@@ -19,7 +20,7 @@ public record ChatResponse(
         String suggestedSize,
         List<ProductResponse> products
     ) {
-        this(mode, answer, suggestedSize, products, null, null);
+        this(mode, answer, suggestedSize, products, null, null, null);
     }
 
     public ChatResponse(
@@ -29,7 +30,11 @@ public record ChatResponse(
         List<ProductResponse> products,
         Advice sizeAdvice
     ) {
-        this(mode, answer, suggestedSize, products, sizeAdvice, null);
+        this(mode, answer, suggestedSize, products, sizeAdvice, null, null);
+    }
+
+    public ChatResponse withContext(ChatContext state) {
+        return new ChatResponse(mode, answer, suggestedSize, products, sizeAdvice, orderLookup, state);
     }
 
     public record OrderLookup(Long orderId, List<ItemResponse> items) {}

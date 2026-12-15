@@ -6,6 +6,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { AdvisorPage } from './AdvisorPage';
 import { SizeGuidePage } from './SizeGuidePage';
 import * as ai from '../api/ai';
+import { colorProduct } from '../test/catalogFixture';
+import type { ChatContext } from '../types/domain';
 
 const charts = [
   {
@@ -22,13 +24,6 @@ const charts = [
     ],
   },
 ];
-vi.mock('../hooks/useShop', () => ({
-  useAiStatus: () => ({ data: { configured: false } }),
-  useProfile: () => ({ data: { heightCm: null, weightKg: null } }),
-}));
-vi.mock('../hooks/useCatalog', () => ({
-  useProducts: () => ({ data: { content: [] } }),
-}));
 vi.mock('../hooks/useStore', () => ({
   useSizeCharts: () => ({ data: charts }),
 }));
@@ -44,27 +39,25 @@ function mount(element: React.ReactNode, path = '/advisor') {
   );
 }
 afterEach(() => vi.restoreAllMocks());
-it('sends body measurements with the Vòng ba label and requires opt-in for Gemini', async () => {
-  const chat = vi
-    .spyOn(ai, 'createChat')
-    .mockResolvedValue({
-      mode: 'Bảng size cửa hàng',
-      answer: 'Gợi ý size M.',
-      suggestedSize: 'M',
-      sizeAdvice: { chartCode: 'SIZE_QUAN_NU', chartName: 'Quần nữ', size: 'M', explanation: 'Gợi ý size M.' },
-      products: [],
-    });
+it('sends natural-language measurements and retains the size guide link', async () => {
+  const chat = vi.spyOn(ai, 'createChat').mockResolvedValue({
+    mode: 'Bảng size cửa hàng',
+    answer: 'Gợi ý size M.',
+    suggestedSize: 'M',
+    sizeAdvice: { chartCode: 'SIZE_QUAN_NU', chartName: 'Quần nữ', size: 'M', explanation: 'Gợi ý size M.' },
+    products: [],
+  });
   mount(<AdvisorPage />, '/advisor?sizeChartCode=SIZE_QUAN_NU');
   const user = userEvent.setup();
-  expect(screen.queryByLabelText('Vòng mông (cm)')).not.toBeInTheDocument();
-  await user.type(screen.getByLabelText('Vòng eo (cm)'), '67');
-  await user.type(screen.getByLabelText('Vòng ba (cm)'), '92');
-  await user.click(screen.getByRole('button', { name: 'Gửi câu hỏi ↗' }));
+  expect(screen.queryByText('Tùy chọn tư vấn')).not.toBeInTheDocument();
+  const composer = screen.getByRole('textbox', { name: 'Bạn cần tư vấn điều gì?' });
+  await user.clear(composer);
+  await user.type(composer, 'Vòng eo 67 cm, vòng ba 92 cm.');
+  await user.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }));
   await waitFor(() =>
     expect(chat).toHaveBeenCalledWith(
       expect.objectContaining({
-        waistCm: 67,
-        hipCm: 92,
+        message: 'Vòng eo 67 cm, vòng ba 92 cm.',
         sizeChartCode: 'SIZE_QUAN_NU',
         allowExternalAi: false,
       }),
@@ -72,9 +65,30 @@ it('sends body measurements with the Vòng ba label and requires opt-in for Gemi
       expect.any(AbortSignal),
     ),
   );
-  expect(await screen.findByText('Gợi ý size M.')).toBeInTheDocument();
-  expect(screen.queryByText(/Kích cỡ tham khảo/)).not.toBeInTheDocument();
+  expect(await screen.findByText(/Gợi ý size M\./)).toBeInTheDocument();
 });
+
+it('sends the previous size state and selected product ID when the shopper selects a match', async () => {
+  const context: ChatContext = {
+    intent: 'SIZE', stage: 'CONFIRM_PRODUCT', productId: null, sizeChartCode: null,
+    measurements: { heightCm: 158, weightKg: 45, bustCm: null, waistCm: null, hipCm: null, shoulderCm: null },
+    suggestedProductIds: [], choiceProductIds: [1],
+  };
+  const chat = vi.spyOn(ai, 'createChat')
+    .mockResolvedValueOnce({ mode: 'Xác nhận sản phẩm', answer: 'Bạn chọn mẫu nhé.',
+      products: [colorProduct], suggestedSize: null, context })
+    .mockResolvedValueOnce({ mode: 'Bảng size cửa hàng', answer: 'Bạn gửi thêm vòng ngực nhé.',
+      products: [colorProduct], suggestedSize: null });
+  mount(<AdvisorPage />);
+  const user = userEvent.setup();
+  await user.type(screen.getByRole('textbox', { name: 'Bạn cần tư vấn điều gì?' }), 'Tư vấn size áo mẫu{Enter}');
+  const choose = await screen.findByRole('button', { name: `Chọn ${colorProduct.productName}` });
+  expect(screen.getByRole('img', { name: colorProduct.productName })).toHaveAttribute('src', '/assets/white.jpg');
+  await user.click(choose);
+  expect(await screen.findByText(/Bạn gửi thêm vòng ngực nhé/)).toBeInTheDocument();
+  expect(chat.mock.calls[1][0]).toEqual(expect.objectContaining({ context, productId: 1 }));
+});
+
 it('shows the order and purchased product photo without repeating the question', async () => {
   const chat = vi.spyOn(ai, 'createChat').mockResolvedValue({
     mode: 'Tra cứu đơn hàng',

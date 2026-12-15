@@ -5,6 +5,7 @@ import * as api from '../api/auth';
 import { useAuthStore } from '../stores/authStore';
 import { ErrorMessage } from '../components/ui/Feedback';
 import { form, str } from '../lib/format';
+import { AuthFormLayout } from '../components/auth/AuthFormLayout';
 import { Button } from '../components/ui/Button';
 import { vietnamPhonePattern } from '../lib/validation';
 export function AuthPage() {
@@ -58,10 +59,7 @@ export function AuthPage() {
     },
   });
   return (
-    <div className={signup ? 'auth-layout auth-layout--signup' : 'auth-layout'}>
-      <div className="auth-art">
-        <img src="/assets/photos/product-1.jpg" alt="Tủ đồ tinh tế cho mỗi ngày" />
-      </div>
+    <AuthFormLayout signup={signup}>
       <section className="auth-form">
         <h1>{signup ? 'Tạo tài khoản' : 'Đăng nhập'}</h1>
         <p className="subtle">
@@ -190,6 +188,6 @@ export function AuthPage() {
           </button>
         </p>
       </section>
-    </div>
+    </AuthFormLayout>
   );
 }

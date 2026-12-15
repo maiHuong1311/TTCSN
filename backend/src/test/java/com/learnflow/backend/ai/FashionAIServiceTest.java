@@ -33,6 +33,10 @@ class FashionAIServiceTest {
     sizes
   );
 
+  private static ChatRequest request(String text, boolean consent) {
+    return new ChatRequest(text, null, null, null, null, null, null, null, null, null, null, consent);
+  }
+
   @AfterEach
   void stopWorkers() {
     service.stopAdviceExecutor();
@@ -43,7 +47,7 @@ class FashionAIServiceTest {
     var realGuide = new com.learnflow.backend.store.SizeGuideService(
       new com.fasterxml.jackson.databind.ObjectMapper());
     var advisor = new FashionAIService(provider, catalog, orders, store, realGuide);
-    var result = advisor.chat(1L, GeminiFashionAIClientTest.request(
+    var result = advisor.chat(1L, request(
       "Tôi nặng 54kg, cao 1m65 thì mua váy size gì?", true));
 
     assertEquals("M", result.suggestedSize());
@@ -112,14 +116,14 @@ class FashionAIServiceTest {
       List.of(new ChatRequest.Turn("Gợi ý đi làm dưới 500 nghìn", "Thử áo sơ mi."),
         new ChatRequest.Turn("Cao 1m60", null)));
     var result = service.chat(8L, request);
-    assertTrue(result.answer().contains("đi làm"));
+    assertTrue(result.answer().contains("đi làm"), result::answer);
     verify(catalog).contextSuggestions("Vậy dưới 300 nghìn thì sao?\nGợi ý đi làm dưới 500 nghìn");
     verifyNoInteractions(provider, orders);
   }
 
   @Test
   void slowGeminiReturnsRankedProductsWithinFourSeconds() {
-    var request = GeminiFashionAIClientTest.request("Gợi ý trang phục đi tiệc", true);
+    var request = request("Gợi ý trang phục đi tiệc", true);
     var product = GeminiFashionAIClientTest.product(1, 2, "Active");
     when(provider.configured()).thenReturn(true);
     when(catalog.availableCatalog()).thenReturn(List.of(product));
@@ -155,7 +159,7 @@ class FashionAIServiceTest {
   @Test
   void displaysDirectGeminiAdviceAndKeepsOversizeAsStylingIntent() {
     var p = GeminiFashionAIClientTest.product(1, 2, "Active");
-    var request = GeminiFashionAIClientTest.request(
+    var request = request(
       "Áo oversize phối thế nào?",
       true
     );
@@ -183,7 +187,7 @@ class FashionAIServiceTest {
 
   @Test
   void generalFashionAdviceCanHaveNoProductCards() {
-    var request = GeminiFashionAIClientTest.request(
+    var request = request(
       "Linen khác cotton thế nào?",
       true
     );
@@ -206,7 +210,7 @@ class FashionAIServiceTest {
 
   @Test
   void explicitOptInIsRequiredBeforeCallingTheModel() {
-    var request = GeminiFashionAIClientTest.request("Tư vấn phối đồ", false);
+    var request = request("Tư vấn phối đồ", false);
     when(catalog.contextSuggestions(request.message())).thenReturn(List.of());
     assertEquals(
       "Gợi ý theo dữ liệu cửa hàng",
@@ -218,7 +222,7 @@ class FashionAIServiceTest {
   @Test
   void questionBudgetFiltersProductsBeforeCallingGemini() {
     var expensive = GeminiFashionAIClientTest.product(1, 2, "Active");
-    var request = GeminiFashionAIClientTest.request("Tư vấn áo dưới 1đ", true);
+    var request = request("Tư vấn áo dưới 1đ", true);
     when(provider.configured()).thenReturn(true);
     when(catalog.maximumPrice(request.message())).thenReturn(BigDecimal.ONE);
     when(catalog.availableCatalog()).thenReturn(List.of(expensive));
@@ -239,7 +243,7 @@ class FashionAIServiceTest {
   @Test
   void removesAdviceWhenStockChangesAfterTheModelRequest() {
     var p = GeminiFashionAIClientTest.product(1, 2, "Active");
-    var request = GeminiFashionAIClientTest.request("Tư vấn áo", true);
+    var request = request("Tư vấn áo", true);
     when(provider.configured()).thenReturn(true);
     when(catalog.availableCatalog()).thenReturn(List.of(p));
     when(catalog.get(1L)).thenReturn(
@@ -262,7 +266,7 @@ class FashionAIServiceTest {
 
   @Test
   void providerFailureReturnsClearlyLabelledLocalSuggestions() {
-    var request = GeminiFashionAIClientTest.request("Tư vấn áo", true);
+    var request = request("Tư vấn áo", true);
     when(provider.configured()).thenReturn(true);
     when(catalog.availableCatalog()).thenReturn(List.of());
     when(provider.advise(request, List.of())).thenThrow(
@@ -277,7 +281,7 @@ class FashionAIServiceTest {
   @Test
   void rechecksQuestionBudgetIfTheProductPriceChanges() {
     var p = GeminiFashionAIClientTest.product(1, 2, "Active");
-    var request = GeminiFashionAIClientTest.request(
+    var request = request(
       "Tư vấn áo dưới 500 nghìn",
       true
     );

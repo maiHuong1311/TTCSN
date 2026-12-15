@@ -1310,46 +1310,6 @@ footer strong {
   margin: 25px 0 0 auto;
   width: min(100%, 350px);
 }
-.advisor-page {
-  display: grid;
-  grid-template-columns: 0.8fr 1fr;
-  gap: 7%;
-}
-.advisor-intro {
-  padding: 25px 0;
-}
-.advisor-intro .advisor-seal {
-  margin-bottom: 30px;
-}
-.advisor-intro h1 {
-  font-size: 52px;
-  margin-top: 20px;
-}
-.advisor-intro h1 em {
-  color: #7b8b6c;
-}
-.advisor-intro > p {
-  color: var(--muted);
-  font-size: 13px;
-  max-width: 350px;
-}
-.advisor-intro > .subtle {
-  font-size: 11px;
-  margin-top: 20px;
-}
-.advisor-response {
-  background: #edf0e6;
-  padding: 28px;
-  margin-top: 25px;
-}
-.advisor-response > p {
-  font-size: 13px;
-  margin-top: 20px;
-}
-.advisor-response .product-grid {
-  grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
-}
 .admin-tabs {
   display: flex;
   gap: 35px;
@@ -1520,13 +1480,6 @@ td .text-button {
   }
   .hero-caption strong {
     font-size: 25px;
-  }
-  .advisor-page {
-    grid-template-columns: 0.8fr 1fr;
-    gap: 5%;
-  }
-  .advisor-intro h1 {
-    font-size: 44px;
   }
 }
 @media (max-width: 800px) {
@@ -1766,24 +1719,6 @@ td .text-button {
   }
   .account-layout h2 {
     font-size: 25px;
-  }
-  .advisor-page {
-    grid-template-columns: 1fr 1.1fr;
-  }
-  .advisor-intro h1 {
-    font-size: 38px;
-  }
-  .advisor-response {
-    padding: 20px;
-  }
-  .advisor-response .product-grid {
-    gap: 15px;
-  }
-  .advisor-response .product-meta h3 {
-    font-size: 11px;
-  }
-  .advisor-response .product-label {
-    display: none;
   }
   .metric-grid {
     gap: 12px;
@@ -2176,31 +2111,6 @@ td .text-button {
   }
   .order-heading h2 {
     font-size: 29px;
-  }
-  .advisor-page {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  .advisor-intro {
-    padding: 5px 0;
-  }
-  .advisor-intro .advisor-seal {
-    width: 60px;
-    height: 60px;
-    font-size: 36px;
-    margin-bottom: 25px;
-  }
-  .advisor-intro h1 {
-    font-size: 47px;
-  }
-  .advisor-intro .eyebrow {
-    font-size: 9px;
-  }
-  .advisor-intro > .subtle {
-    font-size: 11px;
-  }
-  .advisor-response .product-meta h3 {
-    font-size: 12px;
   }
   .metric-grid {
     grid-template-columns: 1fr;

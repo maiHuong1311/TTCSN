@@ -251,7 +251,17 @@ export interface Behavior {
   views: number;
 }
 export interface ChatTurn { question: string; answer: string | null }
+export interface ChatContext {
+  intent: 'OUTFIT' | 'STYLING' | 'SEARCH' | 'PRODUCT' | 'SIZE' | 'MATERIAL' | 'COLOR' | 'ORDER' | 'POLICY';
+  stage: 'ANSWERED' | 'SELECT_PRODUCT' | 'CONFIRM_PRODUCT' | 'ASK_PURPOSE' | 'ASK_MEASUREMENTS' | 'ASK_ORDER_ID';
+  productId: number | null;
+  sizeChartCode: string | null;
+  measurements: Record<'heightCm' | 'weightKg' | 'bustCm' | 'waistCm' | 'hipCm' | 'shoulderCm', number | null>;
+  suggestedProductIds: number[];
+  choiceProductIds: number[];
+}
 export interface ChatRequest {
+  context?: ChatContext;
   history?: ChatTurn[];
   message: string;
   orderId: number | null;
@@ -267,8 +277,9 @@ export interface ChatRequest {
   allowExternalAi?: boolean;
 }
 export interface ChatResponse {
+  context?: ChatContext;
   orderLookup?: { orderId: number; items: OrderItem[] } | null;
-  sizeAdvice?: { chartCode: string; chartName: string | null; size: string | null; explanation: string } | null;
+  sizeAdvice?: { chartCode: string | null; chartName: string | null; size: string | null; explanation: string } | null;
   mode: string;
   answer: string;
   suggestedSize: string | null;

@@ -11,7 +11,7 @@ public record ChatRequest(
     @DecimalMin("50") @DecimalMax("250") BigDecimal heightCm,
     @DecimalMin("20") @DecimalMax("350") BigDecimal weightKg,
     @Positive Long productId,
-    @Pattern(regexp = "SIZE_AO_NU|SIZE_QUAN_NU|SIZE_CHAN_VAY|SIZE_DAM")
+    @Pattern(regexp = ChatContext.CHART_CODES)
     String sizeChartCode,
     @DecimalMin("30") @DecimalMax("200") BigDecimal bustCm,
     @DecimalMin("30") @DecimalMax("200") BigDecimal waistCm,
@@ -19,7 +19,8 @@ public record ChatRequest(
     @DecimalMin("20") @DecimalMax("80") BigDecimal shoulderCm,
     @Size(max = 50) String bodyShape,
     boolean allowExternalAi,
-    @Size(max = 6) List<@NotNull @Valid Turn> history
+    @Size(max = 6) List<@NotNull @Valid Turn> history,
+    @Valid ChatContext context
 ) {
     public ChatRequest {
         history = history == null ? List.of() : history;
@@ -29,6 +30,16 @@ public record ChatRequest(
         @NotBlank @Size(max = 2000) String question,
         @Size(max = 2000) String answer
     ) {}
+
+    public ChatRequest(
+        String message, Long orderId, BigDecimal heightCm, BigDecimal weightKg,
+        Long productId, String sizeChartCode, BigDecimal bustCm, BigDecimal waistCm,
+        BigDecimal hipCm, BigDecimal shoulderCm, String bodyShape, boolean allowExternalAi,
+        List<Turn> history
+    ) {
+        this(message, orderId, heightCm, weightKg, productId, sizeChartCode,
+            bustCm, waistCm, hipCm, shoulderCm, bodyShape, allowExternalAi, history, null);
+    }
 
     public ChatRequest(
         String message, Long orderId, BigDecimal heightCm, BigDecimal weightKg,

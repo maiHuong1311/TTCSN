@@ -9,6 +9,11 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+export function invalidateSession(token: string | null) {
+  const auth = useAuthStore.getState();
+  if (token && auth.token === token) auth.logout();
+}
+
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = useAuthStore.getState().token;
   const response = await fetch('/api' + path, {
@@ -20,7 +25,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     },
   });
   if (!response.ok) {
-    if (response.status === 401) useAuthStore.getState().logout();
+    if (response.status === 401) invalidateSession(token);
     const problem = await response.json().catch(() => ({}));
     throw new ApiError(
       response.status,

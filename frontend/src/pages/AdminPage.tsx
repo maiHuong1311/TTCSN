@@ -18,7 +18,7 @@ import { catalogKeys, useCategories } from '../hooks/useCatalog';
 import { shopKeys } from '../hooks/useShop';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
-import type { Product, ProductRequest, Category, Coupon, Order } from '../types/domain';
+import type { Product, Category, Coupon, Order } from '../types/domain';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { Badge } from '../components/ui/Badge';
@@ -283,8 +283,12 @@ function ProductForm({
           price: Number(f.get('price')),
           salePrice: numberOrNull(f, 'salePrice'),
           status: str(f, 'status'),
-          variants: variants.map(({ rowId: _rowId, imageUrl, ...v }) => ({
-            ...v,
+          variants: variants.map(({ variantId, size, color, stockQuantity, sku, imageUrl }) => ({
+            variantId,
+            size,
+            color,
+            stockQuantity,
+            sku,
             imageUrl: imageUrl?.trim() || null,
           })),
           images,

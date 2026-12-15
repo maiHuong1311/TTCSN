@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Link, Navigate, Outlet, useNavigate, useLocation, useMatch } from 'react-router-dom';
+import { NavLink, Link, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
@@ -21,7 +21,8 @@ export function Layout() {
   const { notice, notify } = useUIStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const loginRoute = useMatch('/login');
+  const path = location.pathname.replace(/\/$/, '');
+  const authRoute = ['/login', '/forgot-password', '/reset-password'].includes(path);
   const qc = useQueryClient();
   useEffect(() => {
     if (!location.hash) return;
@@ -47,7 +48,7 @@ export function Layout() {
   }, [notice, notify]);
   if (auth.token && auth.user?.role === 'Admin' && (!auth.expiresAt || Date.parse(auth.expiresAt) > Date.now()))
     return <Navigate to="/admin" replace />;
-  if (loginRoute) return (
+  if (authRoute) return (
     <div className="auth-shell">
       <header className="auth-shell-header">
         <Link className="wordmark" to="/" aria-label="FORME - Trang chủ">FORME</Link>
@@ -231,10 +232,12 @@ export function Layout() {
           <span>Thanh toán: COD · VietQR · Ví điện tử</span>
         </div>
       </footer>
-      <Link className="floating-advisor" to="/advisor" aria-label="Mở trợ lý tư vấn">
-        <Icon name="spark" size={23} />
-        <span>Bạn cần tư vấn?</span>
-      </Link>
+      {path !== '/advisor' && (
+        <Link className="floating-advisor" to="/advisor" aria-label="Mở trợ lý tư vấn">
+          <Icon name="spark" size={23} />
+          <span>Bạn cần tư vấn?</span>
+        </Link>
+      )}
       {notice && (
         <div className="toast" role="status">
           {notice}

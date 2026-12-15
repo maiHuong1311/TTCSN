@@ -121,6 +121,8 @@ Service AI cần trả JSON theo hợp đồng:
 
 `catalog` thực tế là danh sách object đầy đủ (tối đa 100 sản phẩm active), không phải chuỗi như phần minh họa. Backend loại ID ngoài danh mục, chỉ chấp nhận size XS/S/M/L/XL/XXL. Tên, giá, ảnh và đường dẫn hiển thị đều lấy từ DB; không render HTML/URL/tên sản phẩm do model tự tạo. Muốn dùng OpenAI/Claude hoặc API khác, triển khai adapter của bạn theo hợp đồng này. Key chỉ ở backend.
 
+Cả `POST /api/ai/chat` và `POST /api/ai/chat/stream` trả trường `context` trong kết quả. Gửi lại đối tượng này ở lượt tiếp theo để giữ mục đích tư vấn, giai đoạn, số đo và sản phẩm. Lượt đầu có thể bỏ qua `context`. Giao diện chỉ giữ trạng thái trong cuộc trò chuyện đang mở. Backend tra lại sản phẩm đang hoạt động và bảng size theo dữ liệu cửa hàng khi có mẫu được chọn.
+
 `/api/ai/chat/stream` dùng SSE để gửi trạng thái rồi kết quả. Đây chưa phải streaming từng token của LLM. FAQ vận chuyển/đổi trả và tra cứu **đơn của chính người dùng** hoạt động local. Khi API lỗi/timeout, UI báo rõ, không tạo tư vấn giả. Mục tiêu latency AI trong đề bài cần được đo lại khi có provider thật.
 
 ## Cấu trúc và API

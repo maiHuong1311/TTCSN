@@ -37,6 +37,7 @@ it('requests OTP and requires verification before displaying password fields', a
   await requestCode(user);
   expect(request).toHaveBeenCalledWith('khach@gmail.com', expect.anything());
   expect(screen.queryByLabelText('Mật khẩu mới')).not.toBeInTheDocument();
+  expect(screen.getByText('Xác minh OTP', { selector: 'li span' }).closest('li')).toHaveAttribute('aria-current', 'step');
   expect(screen.getByRole('button', { name: /Gửi lại mã sau/ })).toBeDisabled();
   expect(screen.getByRole('status')).toHaveTextContent('mã OTP');
 });
@@ -56,6 +57,7 @@ it('verifies OTP before changing password and rejects mismatched confirmation', 
   await user.type(screen.getByLabelText('Mã OTP'), '123456');
   await user.click(screen.getByRole('button', { name: 'Xác minh OTP' }));
   await screen.findByLabelText('Mật khẩu mới');
+  expect(screen.getByText('Mật khẩu mới', { selector: 'li span' }).closest('li')).toHaveAttribute('aria-current', 'step');
   expect(verify).toHaveBeenCalledWith(
     { email: 'khach@gmail.com', otp: '123456' },
     expect.anything(),

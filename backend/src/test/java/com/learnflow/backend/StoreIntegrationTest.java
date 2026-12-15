@@ -58,6 +58,90 @@ class StoreIntegrationTest extends AbstractIntegrationTest {
         assertTrue(cheap.get("products").isEmpty());
     }
 
+    private JsonNode advisor(String question, JsonNode previous) throws Exception {
+        var request = new HashMap<String, Object>();
+        request.put("message", question);
+        if (previous != null) request.put("context", previous.get("context"));
+        return postJson("/api/ai/chat", request, token, 200);
+    }
+
+    @Test
+    void advisorKeepsSizeIntentAndConfirmsOnlyAgainstSelectedProductChart() throws Exception {
+        var outfits = advisor("Gợi ý trang phục đi làm dưới 900 nghìn", null);
+        assertEquals("OUTFIT", outfits.at("/context/intent").asText());
+        assertFalse(outfits.get("products").isEmpty());
+
+        var estimate = advisor("Tôi cao 158 cm và nặng 45 kg", outfits);
+        assertEquals("SIZE", estimate.at("/context/intent").asText());
+        assertEquals("SELECT_PRODUCT", estimate.at("/context/stage").asText());
+        assertEquals(outfits.at("/context/suggestedProductIds"), estimate.at("/context/suggestedProductIds"));
+        assertEquals(158, estimate.at("/context/measurements/heightCm").asInt());
+        assertEquals(45, estimate.at("/context/measurements/weightKg").asInt());
+
+        var selected = advisor("Tôi chọn Đầm cổ tròn gân dọc phối ren", estimate);
+        assertEquals("SIZE", selected.at("/context/intent").asText());
+        assertEquals("ASK_MEASUREMENTS", selected.at("/context/stage").asText());
+        assertEquals("SIZE_DAM", selected.at("/sizeAdvice/chartCode").asText());
+        assertEquals("Đầm cổ tròn gân dọc phối ren", selected.at("/products/0/productName").asText());
+        assertTrue(selected.get("suggestedSize").isNull());
+        assertTrue(selected.get("answer").asText().contains("vòng ba"));
+
+        var partial = advisor("Vòng ngực 84 cm, eo 66 cm", selected);
+        assertTrue(partial.get("suggestedSize").isNull());
+        assertEquals(158, partial.at("/context/measurements/heightCm").asInt());
+        assertEquals(84, partial.at("/context/measurements/bustCm").asInt());
+        var complete = advisor("Vòng ba 90 cm", partial);
+        assertEquals("M", complete.get("suggestedSize").asText());
+        assertEquals(selected.at("/context/productId"), complete.at("/context/productId"));
+
+        var changed = advisor("Gợi ý trang phục dự tiệc cưới", selected);
+        assertEquals("OUTFIT", changed.at("/context/intent").asText());
+        assertTrue(changed.at("/context/productId").isNull());
+        var fresh = advisor("Vòng ba 90 cm", null);
+        assertTrue(fresh.at("/context/productId").isNull());
+        assertTrue(fresh.at("/context/measurements/heightCm").isNull());
+    }
+
+    @Test
+    void advisorFindsCatalogNameAndAsksForConfirmationWhenNamesOverlap() throws Exception {
+        var exact = advisor("Tôi muốn được tư vấn về sản phẩm Áo thun tăm tay dài cổ tròn.", null);
+        assertEquals("ASK_PURPOSE", exact.at("/context/stage").asText());
+        assertEquals("Áo thun tăm dài tay cổ tròn", exact.at("/products/0/productName").asText());
+        assertEquals("/assets/photos/product-4.jpg", exact.at("/products/0/images/0/imageUrl").asText());
+        assertTrue(exact.get("answer").asText().contains("chất liệu"));
+        assertEquals("MATERIAL", advisor("Chất liệu?", exact).at("/context/intent").asText());
+        assertEquals("COLOR", advisor("Có những màu nào?", exact).at("/context/intent").asText());
+        assertEquals("STYLING", advisor("Cách phối đồ?", exact).at("/context/intent").asText());
+        assertEquals("POLICY", advisor("Chính sách đổi trả?", exact).at("/context/intent").asText());
+
+        var missing = advisor("Tôi muốn tư vấn về sản phẩm Áo nhung ngân hà", exact);
+        assertTrue(missing.get("products").isEmpty());
+        assertTrue(missing.get("answer").asText().contains("chưa tìm thấy"));
+
+        var ambiguous = advisor("Tìm đầm cổ", null);
+        assertEquals("CONFIRM_PRODUCT", ambiguous.at("/context/stage").asText());
+        assertTrue(ambiguous.get("products").size() > 1);
+        var confirmed = advisor("Mẫu thứ 2", ambiguous);
+        assertEquals(ambiguous.at("/products/1/productId"), confirmed.at("/context/productId"));
+        assertEquals(1, confirmed.get("products").size());
+    }
+
+    @Test
+    void adminReportsAndBehaviorUseTheSameAuthorizationAsOrders() throws Exception {
+        postJson("/api/products/4/views", Map.of(), token, 200);
+        mvc.perform(get("/api/admin/reports").header("Authorization", "Bearer " + admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.bestSellers").isArray());
+        mvc.perform(get("/api/admin/behavior").header("Authorization", "Bearer " + admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].productId").value(4))
+            .andExpect(jsonPath("$[0].views").value(1));
+        for (String endpoint : List.of("/api/admin/reports", "/api/admin/behavior", "/api/admin/orders")) {
+            mvc.perform(get(endpoint)).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+            mvc.perform(get(endpoint).header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.status").value(403));
+        }
+    }
+
     @Test
     void searchTrackingRequiresConsentAndCanBeDeleted() throws Exception {
         postJson("/api/search-events",Map.of("query","linen","consent",false),token,400);

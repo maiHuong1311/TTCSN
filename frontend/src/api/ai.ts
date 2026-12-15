@@ -1,21 +1,21 @@
-import { request } from './client';
+import { ApiError, invalidateSession, request } from './client';
 import { useAuthStore } from '../stores/authStore';
-import { ApiError } from './client';
 import type { ChatRequest, ChatResponse } from '../types/domain';
 export const fetchAiStatus = () => request<{ configured: boolean; mode: string }>('/ai/status');
 export async function createChat(r: ChatRequest, onStatus?: (message: string) => void, signal?: AbortSignal): Promise<ChatResponse> {
+  const token = useAuthStore.getState().token;
   const response = await fetch('/api/ai/chat/stream', {
     method: 'POST',
     signal,
     headers: {
       'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + useAuthStore.getState().token,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(r),
   });
   if (!response.ok) {
-    if (response.status === 401) useAuthStore.getState().logout();
-    const p = await response.json();
+    if (response.status === 401) invalidateSession(token);
+    const p = await response.json().catch(() => ({}));
     throw new ApiError(response.status, p.detail || 'Trợ lý hiện không khả dụng.');
   }
   const reader = response.body!.getReader();

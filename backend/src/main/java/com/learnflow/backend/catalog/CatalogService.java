@@ -365,6 +365,14 @@ public class CatalogService {
         );
     }
 
+    public record ProductName(Long id, String name) {}
+
+    public List<ProductName> activeProductNames() {
+        return products.findByStatusOrderById("Active").stream()
+            .map(p -> new ProductName(p.getId(), p.getProductName()))
+            .toList();
+    }
+
     public List<ProductResponse> availableCatalog() {
         var active = products
             .findAll()
