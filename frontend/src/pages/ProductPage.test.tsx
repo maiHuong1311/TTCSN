@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProductPage } from './ProductPage';
 import { colorProduct } from '../test/catalogFixture';
 import { useUIStore } from '../stores/uiStore';
+import { useAuthStore } from '../stores/authStore';
 import * as shop from '../api/shop';
 import * as catalog from '../api/catalog';
 const reviewState = vi.hoisted(() => ({
@@ -14,6 +15,8 @@ const reviewState = vi.hoisted(() => ({
   alreadyReviewed: false,
 }));
 beforeEach(() => {
+  useUIStore.setState({ tracking: false });
+  useAuthStore.setState({ token: null });
   Object.assign(reviewState, {
     canReview: false,
     deliveredPurchase: false,
@@ -23,13 +26,12 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 vi.mock('../hooks/useCatalog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useCatalog')>()),
-  useProduct: () => ({ data: colorProduct, isPending: false, isError: false }),
+  useProduct: () => ({ data: colorProduct, isPending: false, isError: false, isSuccess: true }),
   useRecommendations: () => ({ data: [], isPending: false, isError: false }),
   useReviews: () => ({ data: [], isPending: false, isError: false }),
   useReviewEligibility: () => ({ data: reviewState, isPending: false, isError: false }),
 }));
 function page(query = '') {
-  useUIStore.setState({ tracking: false });
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}
@@ -42,6 +44,28 @@ function page(query = '') {
     </QueryClientProvider>,
   );
 }
+
+it('records the current product view after a signed-in customer opts in', async () => {
+  const trackView = vi.spyOn(catalog, 'trackView').mockResolvedValue(undefined);
+  useAuthStore.setState({ token: 'session-token' });
+  page();
+  const consent = screen.getByRole('checkbox', { name: /tổng hợp lượt xem/ });
+  expect(consent).not.toBeChecked();
+  expect(trackView).not.toHaveBeenCalled();
+
+  await userEvent.setup().click(consent);
+  expect(consent).toBeChecked();
+  expect(trackView).toHaveBeenCalledTimes(1);
+  expect(trackView).toHaveBeenCalledWith(1);
+});
+
+it('skips view tracking for a signed-out visitor even if the preference is set', () => {
+  const trackView = vi.spyOn(catalog, 'trackView').mockResolvedValue(undefined);
+  useUIStore.setState({ tracking: true });
+  page();
+  expect(screen.queryByRole('checkbox', { name: /tổng hợp lượt xem/ })).not.toBeInTheDocument();
+  expect(trackView).not.toHaveBeenCalled();
+});
 
 it('changes photo, retains available size and submits the selected color variant', async () => {
   const add = vi

@@ -112,7 +112,7 @@ export function AccountPage() {
                 checked={tracking}
                 onChange={(e) => setTracking(e.target.checked)}
               />{' '}
-              Cho phép dùng lịch sử tương tác để gợi ý sản phẩm
+              Cho phép dùng lịch sử tương tác để gợi ý sản phẩm và tổng hợp lượt xem.
             </label>
             <p className="subtle">
               Mặc định tắt. Khi bật, hệ thống dùng lịch sử xem, tìm kiếm, thêm giỏ và mua hàng trong 90 ngày gần nhất; dữ liệu cũ được dọn định kỳ. Bạn

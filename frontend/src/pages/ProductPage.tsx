@@ -11,6 +11,7 @@ import {
 import { shopKeys } from '../hooks/useShop';
 import { addCartItem } from '../api/shop';
 import { trackView } from '../api/catalog';
+import { useAuthStore } from '../stores/authStore';
 import { useUIStore } from '../stores/uiStore';
 import { ProductCard } from '../components/catalog/ProductCard';
 import { ReviewPanel } from '../components/catalog/ReviewPanel';
@@ -31,17 +32,21 @@ export function ProductPage() {
   const [color, setColor] = useState<string>();
   const [quantity, setQuantity] = useState(1);
   const qc = useQueryClient();
-  const { tracking, notify } = useUIStore();
+  const token = useAuthStore((s) => s.token);
+  const { tracking, setTracking, notify } = useUIStore();
+  const viewedProductId = q.isSuccess ? q.data.productId : undefined;
   useEffect(() => {
     setVariant(undefined);
     setImage(0);
     setColor(undefined);
     setQuantity(1);
-    if (tracking)
-      trackView(id)
-        .then(() => qc.invalidateQueries({ queryKey: catalogKeys.recommendations() }))
-        .catch(() => {});
-  }, [id, tracking, qc]);
+  }, [id]);
+  useEffect(() => {
+    if (!token || !tracking || viewedProductId !== id) return;
+    trackView(id)
+      .then(() => qc.invalidateQueries({ queryKey: catalogKeys.recommendations() }))
+      .catch(() => {});
+  }, [id, viewedProductId, token, tracking, qc]);
   const add = useMutation({
     mutationFn: () => addCartItem(variantId!, quantity),
     onSuccess: () => {
@@ -201,6 +206,16 @@ export function ProductPage() {
             <span>↗ Miễn phí vận chuyển cho đơn từ 1.000.000₫</span>
             <span>◇ Đổi trả trong 7 ngày, theo xét duyệt của cửa hàng</span>
           </div>
+          {token && (
+            <label className="checkbox subtle">
+              <input
+                type="checkbox"
+                checked={tracking}
+                onChange={(event) => setTracking(event.target.checked)}
+              />
+              Cho phép dùng lịch sử tương tác để gợi ý sản phẩm và tổng hợp lượt xem.
+            </label>
+          )}
           <Link to="/advisor" className="advisor-link">
             ✧ Thêm gợi ý cho phong cách của bạn <span>→</span>
           </Link>

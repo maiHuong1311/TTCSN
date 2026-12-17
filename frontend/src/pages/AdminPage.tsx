@@ -136,8 +136,11 @@ function Overview() {
         </div>
         <div className="panel">
           <h2>Sản phẩm được quan tâm.</h2>
-          <p className="subtle">Tổng hợp lượt xem của những khách hàng đã cho phép theo dõi.</p>
+          <p className="subtle">
+            Thống kê lượt xem từ khách hàng đã đăng nhập và đồng ý ghi nhận lịch sử tương tác.
+          </p>
           <ErrorMessage error={behavior.error} />
+          {behavior.isPending && <Loading />}
           {behavior.data?.map((b) => (
             <div className="summary-row" key={b.productId}>
               <span>{b.productName}</span>
@@ -145,7 +148,10 @@ function Overview() {
             </div>
           ))}
           {behavior.data?.length === 0 && (
-            <p className="subtle">Chưa có lượt xem được phép ghi nhận.</p>
+            <p className="subtle">
+              Chưa có lượt xem. Số liệu sẽ xuất hiện khi khách hàng xem sản phẩm và bật tùy chọn ghi
+              nhận trên trang sản phẩm hoặc trong hồ sơ.
+            </p>
           )}
         </div>
       </div>
