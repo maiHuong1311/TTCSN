@@ -20,6 +20,7 @@ it('provides a visible header logout button that clears session and private cach
   );
   const logout = screen.getByRole('button', { name: 'Đăng xuất' });
   expect(logout.closest('header')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Đăng xuất tài khoản' })).not.toBeInTheDocument();
   await userEvent.setup().click(logout);
   await waitFor(() => expect(useAuthStore.getState().token).toBeNull());
   expect(qc.getQueryData(['private-test-data'])).toBeUndefined();

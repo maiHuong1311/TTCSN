@@ -221,11 +221,6 @@ export function Layout() {
           <Link className="button outline" to="/shop">
             KHÁM PHÁ NGAY →
           </Link>
-          {auth.token && (
-            <button className="text-button" onClick={signOut}>
-              Đăng xuất tài khoản
-            </button>
-          )}
         </div>
         <div className="footer-bottom">
           <span>© 2026 FORME. Thời trang cho phong cách của bạn.</span>

@@ -1032,10 +1032,6 @@ th {
   padding: 10px 15px;
   letter-spacing: 0.2px;
 }
-.footer-inspiration .text-button {
-  font-size: 10px;
-  color: #888;
-}
 .store-footer .footer-bottom {
   grid-column: 1/-1;
   border-top: 1px solid #eee;
