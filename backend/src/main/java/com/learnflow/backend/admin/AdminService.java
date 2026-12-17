@@ -29,8 +29,8 @@ public class AdminService {
         users = u;
     }
 
-    public PageResponse<ProductResponse> products(int page, int size) {
-        return catalog.list("", null, null, page, size, true);
+    public PageResponse<ProductResponse> products(String q, int page, int size) {
+        return catalog.list(q, null, null, page, size, true);
     }
 
     public ProductResponse product(Long id, ProductRequest r) {

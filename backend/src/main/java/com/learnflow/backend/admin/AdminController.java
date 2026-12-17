@@ -23,10 +23,11 @@ public class AdminController {
 
     @GetMapping("/products")
     public PageResponse<ProductResponse> products(
+        @RequestParam(defaultValue = "") String q,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
-        return s.products(page, size);
+        return s.products(q, page, size);
     }
 
     @PostMapping("/products")

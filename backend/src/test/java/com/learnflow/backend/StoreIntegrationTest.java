@@ -406,6 +406,30 @@ class StoreIntegrationTest extends AbstractIntegrationTest {
             .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void adminSearchesProductNamesAcrossPagesIncludingInactiveProducts() throws Exception {
+        String prefix = "AdminSearch-" + UUID.randomUUID();
+        filterProduct(prefix, "Áo 100% cotton", "FORME", 100, null, "Active");
+        filterProduct(prefix, "Áo 100% linen", "FORME", 100, null, "Inactive");
+        filterProduct(prefix, "Áo 1000 lụa", "FORME", 100, null, "Active");
+
+        String query = "  " + prefix.toUpperCase(Locale.ROOT) + " ÁO 100%  ";
+        Set<String> statuses = new HashSet<>();
+        for (int page = 0; page < 2; page++) {
+            var result = mvc.perform(get("/api/admin/products")
+                .param("q", query).param("page", Integer.toString(page)).param("size", "1")
+                .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andReturn();
+            statuses.add(json(result.getResponse().getContentAsString()).at("/content/0/status").asText());
+        }
+        assertEquals(Set.of("Active", "Inactive"), statuses);
+        mvc.perform(get("/api/admin/products").param("q", query).header("Authorization", "Bearer " + token))
+            .andExpect(status().isForbidden());
+    }
+
     private JsonNode filterProduct(String prefix, String name, String brand, int price, Integer salePrice, String status)
         throws Exception {
         var request = new HashMap<String, Object>(Map.of(

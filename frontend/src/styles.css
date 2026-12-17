@@ -1320,6 +1320,16 @@ footer strong {
 .admin-tabs button {
   padding: 17px 0;
 }
+.admin-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.admin-search input {
+  width: min(100%, 380px);
+}
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

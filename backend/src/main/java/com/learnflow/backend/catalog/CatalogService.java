@@ -120,6 +120,10 @@ public class CatalogService {
         boolean admin
     ) {
         if (page < 0 || size < 1 || size > 100) throw bad("Invalid pagination");
+        String search = admin && q != null ? q.strip() : q;
+        if (admin && search != null && search.length() > 255) {
+            throw bad("Từ khóa tìm sản phẩm tối đa 255 ký tự.");
+        }
         if ((minPrice != null && minPrice.signum() < 0)
             || (maxPrice != null && maxPrice.signum() < 0)
             || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)
@@ -133,12 +137,16 @@ public class CatalogService {
                 var rules =
                     new ArrayList<jakarta.persistence.criteria.Predicate>();
                 if (!admin) rules.add(cb.equal(root.get("status"), "Active"));
-                if (q != null && !q.isBlank()) rules.add(
-                    cb.like(
-                        cb.lower(root.get("productName")),
-                        "%" + q.toLowerCase() + "%"
-                    )
-                );
+                if (search != null && !search.isBlank()) {
+                    var name = cb.lower(root.<String>get("productName"));
+                    if (admin) {
+                        var literal = search.toLowerCase(Locale.ROOT)
+                            .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+                        rules.add(cb.like(name, "%" + literal + "%", '!'));
+                    } else {
+                        rules.add(cb.like(name, "%" + search.toLowerCase() + "%"));
+                    }
+                }
                 if (categoryId != null) rules.add(
                     cb.equal(root.get("categoryId"), categoryId)
                 );

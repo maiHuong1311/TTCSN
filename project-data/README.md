@@ -149,6 +149,7 @@ Các endpoint cần `Authorization: Bearer <jwt>` trừ register, login và heal
 | Reviews | GET/POST `/api/products/{id}/reviews` |
 | AI | GET `/api/ai/status`, POST `/api/ai/chat`, POST `/api/ai/chat/stream` |
 | Admin | `/api/admin/products`, `/categories`, `/orders`, `/coupons`, `/users`, `/reports`, `/behavior` |
+| Tìm sản phẩm trong quản trị | GET `/api/admin/products?q=...` lọc theo một phần tên, tối đa 255 ký tự. Bộ lọc chạy trước phân trang và bao gồm sản phẩm đã ngừng bán. |
 | Trạng thái/thanh toán | PATCH `/api/admin/orders/{id}/status`, POST `/api/admin/orders/{id}/payment`, PATCH `/api/admin/users/{id}/status` |
 
 ## Kiểm tra

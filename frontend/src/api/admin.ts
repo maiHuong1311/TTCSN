@@ -12,8 +12,8 @@ import type {
   User,
   Behavior,
 } from '../types/domain';
-export const fetchAdminProducts = (page: number) =>
-  request<PageResponse<Product>>('/admin/products?page=' + page);
+export const fetchAdminProducts = (page: number, query: string) =>
+  request<PageResponse<Product>>('/admin/products?' + new URLSearchParams({ page: String(page), q: query }));
 export const saveProduct = (r: ProductRequest, id?: number) =>
   request<Product>(id ? `/admin/products/${id}` : '/admin/products', {
     method: id ? 'PUT' : 'POST',

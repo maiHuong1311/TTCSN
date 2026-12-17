@@ -160,7 +160,8 @@ function Overview() {
 }
 function Products() {
   const [page, setPage] = useState(0);
-  const q = useAdminProducts(page);
+  const [query, setQuery] = useState('');
+  const q = useAdminProducts(page, query);
   const [edit, setEdit] = useState<Product | 'new' | null>(null);
   const refresh = useRefresh();
   const deactivate = useMutation({ mutationFn: api.deleteProduct, onSuccess: refresh });
@@ -170,6 +171,31 @@ function Products() {
         <h2>Danh sách sản phẩm.</h2>
         <Button onClick={() => setEdit('new')}>+ Thêm sản phẩm</Button>
       </div>
+      <form
+        className="admin-search"
+        role="search"
+        aria-label="Tìm kiếm sản phẩm"
+        onSubmit={(event) => {
+          setQuery(str(form(event), 'query').trim());
+          setPage(0);
+        }}
+        onReset={() => {
+          setQuery('');
+          setPage(0);
+        }}
+      >
+        <input
+          type="search"
+          name="query"
+          aria-label="Tìm theo tên sản phẩm"
+          placeholder="Tìm theo tên sản phẩm"
+          maxLength={255}
+        />
+        <Button type="submit">Tìm kiếm</Button>
+        {query && (
+          <Button type="reset" className="outline">Xóa bộ lọc</Button>
+        )}
+      </form>
       <ErrorMessage error={q.error || deactivate.error} />
       {q.isPending ? (
         <Loading />
@@ -224,6 +250,11 @@ function Products() {
               </tbody>
             </table>
           </div>
+          {q.data?.content.length === 0 && (
+            <p className="subtle" role="status">
+              {query ? 'Không tìm thấy sản phẩm phù hợp.' : 'Chưa có sản phẩm.'}
+            </p>
+          )}
           <div className="pagination">
             <button disabled={page === 0} onClick={() => setPage(page - 1)}>
               ← Trước
@@ -901,8 +932,27 @@ function CouponForm({ coupon: c, onSaved }: { coupon?: Coupon; onSaved: () => vo
     </form>
   );
 }
+function normalizeCustomerName(name: string) {
+  return name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+}
+
+function normalizePhone(phone: string) {
+  return phone.replace(/[\s().-]/g, '').replace(/^\+84/, '0');
+}
+
 function Customers() {
   const q = useUsers();
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const nameQuery = normalizeCustomerName(query);
+  const phoneQuery = /\d/.test(query) && /^\+?[\d\s().-]+$/.test(query) ? normalizePhone(query) : '';
+  const customers = query
+    ? q.data?.filter((u) =>
+        (nameQuery && normalizeCustomerName(u.fullName).includes(nameQuery)) ||
+        u.email.toLowerCase().includes(query) ||
+        (phoneQuery && u.phoneNumber && normalizePhone(u.phoneNumber).includes(phoneQuery)),
+      )
+    : q.data;
   const actor = useAuthStore((s) => s.user?.userId);
   const refresh = useRefresh();
   const update = useMutation({
@@ -913,7 +963,17 @@ function Customers() {
   return (
     <>
       <h2>Quản lý khách hàng.</h2>
+      <div className="admin-search" role="search" aria-label="Tìm kiếm khách hàng">
+        <input
+          type="search"
+          aria-label="Họ tên, email hoặc số điện thoại"
+          placeholder="Tìm theo họ tên, email hoặc số điện thoại"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </div>
       <ErrorMessage error={q.error || update.error} />
+      {q.isPending && <Loading />}
       <div className="table-wrap">
         <table>
           <thead>
@@ -926,7 +986,7 @@ function Customers() {
             </tr>
           </thead>
           <tbody>
-            {q.data?.map((u) => (
+            {customers?.map((u) => (
               <tr key={u.userId}>
                 <td>
                   {u.fullName}
@@ -959,6 +1019,11 @@ function Customers() {
           </tbody>
         </table>
       </div>
+      {customers?.length === 0 && (
+        <p className="subtle" role="status">
+          {query ? 'Không tìm thấy khách hàng phù hợp.' : 'Chưa có khách hàng.'}
+        </p>
+      )}
     </>
   );
 }
